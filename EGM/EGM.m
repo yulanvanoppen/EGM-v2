@@ -17,6 +17,7 @@ classdef EGM < handle
         tolSM                                                               % convergence tolerance for smoothing
         niterGM                                                             % #iterations for the first stage
         tolGM                                                               % convergence tolerance for the first stage
+        nsamplesMC                                                          % #Monte Carlo samples for the E-step (0: plug-in EKS mean)
 
         M_gp                                                                % #points of the GP ODE enforcement grid
         niterGP                                                             % #iterations for generalized profiling
@@ -27,19 +28,6 @@ classdef EGM < handle
         ninnerGP                                                            % #inner Gauss-Newton steps for profiling
         hiddenknotsGP                                                       % B-spline knots for unobserved states
         nestedGP                                                            % logical for the nested GP scheme
-
-        levelMAGI                                                           % MAGI discretization level
-        niterMAGI                                                           % #HMC iterations
-        nstepsMAGI                                                          % #leapfrog steps per HMC iteration
-        burninMAGI                                                          % HMC burn-in proportion
-        bandMAGI                                                            % band matrix approximation size
-        stepsizeMAGI                                                        % initial leapfrog step size factor
-        kernelMAGI                                                          % GP covariance kernel
-        sigmaMAGI                                                           % known measurement error SDs
-        fixedsigmaMAGI                                                      % logical for treating sigma as known
-        summaryMAGI                                                         % posterior summary ('mean' or 'median')
-        initMAGI                                                            % MAGI trajectory initialization mode
-        verboseMAGI                                                         % logical for MagiSolver progress messages
 
         M_pc                                                                % #points of the PC enforcement grid
         niterPC                                                             % #outer iterations for the cascade
@@ -56,15 +44,18 @@ classdef EGM < handle
 
         init                                                                % vector of initial conditions
         P_CV                                                                % initial condition prior CV
+        icscan                                                              % states scanned for the IC prior mean (empty: defaults)
+        icrescan                                                            % max. number of IC rescans after convergence
+        rescaleprior                                                        % logical for scaling IC prior SDs with the selected ICs
         sigma                                                               % Kalman filter process noise
         Q_mult                                                              % Kalman filter Q matrix scale
+        conserve                                                            % logical for moiety-conserving process noise
         prior                                                               % model parameter prior (struct)
         
         settings_smoothing                                                  % structs containing default/user preferences
         settings_filter
         settings_inference
         settings_gp
-        settings_magi
         settings_pc
         output                                                              % inference output struct
         
@@ -73,7 +64,6 @@ classdef EGM < handle
         gm                                                                  % internal gradient matching object
         tm                                                                  % internal trajectory matching object
         gp                                                                  % internal generalized profiling object
-        magi                                                                % internal MAGI object
         pc                                                                  % internal parameter cascade object
         
         beta                                                                % model parameter vector
@@ -104,6 +94,7 @@ classdef EGM < handle
             default_ConvergenceTolSM = 1e-3;
             default_MaxIterationsGM = 20;
             default_ConvergenceTolGM = 1e-4;
+            default_SamplesMC = 0;                                          % 0: plug-in E-step (10), >0: Monte Carlo (S40)
 
             default_GridSizeGP = 201;                                       % generalized profiling defaults
             default_MaxIterationsGP = 20;
@@ -115,24 +106,11 @@ classdef EGM < handle
             default_HiddenKnotsGP = [];
             default_NestedGP = [];                                          % empty: nested iff states are unobserved
 
-            default_DiscretizationMAGI = 1;                                 % MAGI defaults
-            default_IterationsMAGI = 100;
-            default_StepsMAGI = 200;
-            default_BurninMAGI = .25;
-            default_BandSizeMAGI = 20;
-            default_StepSizeMAGI = [];
-            default_KernelMAGI = 'generalMatern';
-            default_SigmaMAGI = [];
-            default_FixedSigmaMAGI = false;
-            default_SummaryMAGI = 'mean';
-            default_InitializationMAGI = 'magi';
-            default_VerboseMAGI = false;
-
             default_GridSizePC = 201;                                       % parameter cascade defaults
             default_MaxIterationsPC = 20;
             default_ConvergenceTolPC = 1e-4;
             default_InnerIterationsPC = 20;
-            default_LambdaPC = 1e2;
+            default_LambdaPC = 1e4;
             default_LambdaDataPC = 1;
             default_LambdaICPC = 1e-2;
             default_LambdaPositivityPC = 1e3;
@@ -150,6 +128,10 @@ classdef EGM < handle
             % default_QMult = 1;
 
             default_Prior = struct('mean', 0, 'prec', 0);
+            default_ConserveMoieties = false;                               % true: restrict EKS process noise to conserved moieties
+            default_ICRescan = 0;                                           % >0: redo IC scan with the converged estimate
+            default_RescaleICPrior = false;                                 % true: IC prior SDs follow the scanned IC mean
+            default_ICScanStates = [];                                      % empty: system-specific defaults in init_ICmean
             
             parser = inputParser;
             parser.KeepUnmatched = true;                                    % add all arguments to parser
@@ -173,6 +155,7 @@ classdef EGM < handle
             addParameter(parser, 'ConvergenceTolSM', default_ConvergenceTolSM, @isscalar);
             addParameter(parser, 'MaxIterationsGM', default_MaxIterationsGM, @isscalar);
             addParameter(parser, 'ConvergenceTolGM', default_ConvergenceTolGM, @isscalar);
+            addParameter(parser, 'SamplesMC', default_SamplesMC, @(x) isscalar(x) && x >= 0);
 
             addParameter(parser, 'GridSizeGP', default_GridSizeGP, @(x) isscalar(x) && x >= 11);
             addParameter(parser, 'MaxIterationsGP', default_MaxIterationsGP, @isscalar);
@@ -184,20 +167,6 @@ classdef EGM < handle
             addParameter(parser, 'InnerIterationsGP', default_InnerIterationsGP, @isscalar);
             addParameter(parser, 'HiddenKnotsGP', default_HiddenKnotsGP, @(x) isnumeric(x) || iscell(x));
             addParameter(parser, 'NestedGP', default_NestedGP, @(x) isempty(x) || islogical(x));
-
-            addParameter(parser, 'DiscretizationMAGI', default_DiscretizationMAGI, @(x) isscalar(x) && x >= 0);
-            addParameter(parser, 'IterationsMAGI', default_IterationsMAGI, @isscalar);
-            addParameter(parser, 'StepsMAGI', default_StepsMAGI, @isscalar);
-            addParameter(parser, 'BurninMAGI', default_BurninMAGI, @(x) isscalar(x) && x >= 0 && x < 1);
-            addParameter(parser, 'BandSizeMAGI', default_BandSizeMAGI, @isscalar);
-            addParameter(parser, 'StepSizeMAGI', default_StepSizeMAGI, @isnumeric);
-            addParameter(parser, 'KernelMAGI', default_KernelMAGI, @(x) ischar(x) || isstring(x));
-            addParameter(parser, 'SigmaMAGI', default_SigmaMAGI, @isnumeric);
-            addParameter(parser, 'FixedSigmaMAGI', default_FixedSigmaMAGI, @islogical);
-            addParameter(parser, 'SummaryMAGI', default_SummaryMAGI, @(x) any(strcmpi(char(x), {'mean', 'median'})));
-            addParameter(parser, 'InitializationMAGI', default_InitializationMAGI, ...
-                         @(x) any(strcmpi(char(x), {'magi', 'integrate'})));
-            addParameter(parser, 'VerboseMAGI', default_VerboseMAGI, @islogical);
 
             addParameter(parser, 'GridSizePC', default_GridSizePC, @(x) isscalar(x) && x >= 11);
             addParameter(parser, 'MaxIterationsPC', default_MaxIterationsPC, @isscalar);
@@ -214,9 +183,14 @@ classdef EGM < handle
             addParameter(parser, 'SolverPC', default_SolverPC, @(x) any(strcmpi(char(x), {'fmincon', 'builtin'})));
 
             addParameter(parser, 'InitialConditions', default_InitialConditions, @(x) numel(x) == system.K);
-            addParameter(parser, 'PCV', default_PCV, @(x) isscalar(x) && x > 0);
+            addParameter(parser, 'PCV', default_PCV, @(x) (isscalar(x) || numel(x) == system.K) && all(x > 0));  % scalar or per state
             addParameter(parser, 'Sigma', default_Sigma, @(x) isscalar(x) && x > 0);
             addParameter(parser, 'QMult', default_QMult, @(x) isscalar(x) && x > 0);
+            addParameter(parser, 'ConserveMoieties', default_ConserveMoieties, @islogical);
+            addParameter(parser, 'ICRescan', default_ICRescan, @(x) isscalar(x) && x >= 0);
+            addParameter(parser, 'RescaleICPrior', default_RescaleICPrior, @islogical);
+            addParameter(parser, 'ICScanStates', default_ICScanStates, ...
+                         @(x) isempty(x) || (isnumeric(x) && all(ismember(x, 1:system.K))));
             addParameter(parser, 'Prior', default_Prior, @(x) isfield(x, 'mean') && numel(x.mean) == system.P ...
                                                            && (isfield(x, 'prec') && all(size(x.prec) == system.P) ...
                                                                && issymmetric(x.prec) && all(eig(x.prec) >= 0) ...
@@ -239,9 +213,11 @@ classdef EGM < handle
                                             'positive', obj.positive, 't_gm', obj.t_gm, 'niter', obj.niterSM, ...
                                             'tol', obj.tolSM, 'interactive', obj.interactive);
             obj.settings_filter = struct('sigma', obj.sigma, 'Q_mult', obj.Q_mult, 'P_CV', obj.P_CV, 'x_init', obj.init, ...
-                                         't_gm', obj.t_gm);
+                                         't_gm', obj.t_gm, 'conserve', obj.conserve, ...
+                                         'rescale_prior', obj.rescaleprior);
             obj.settings_inference = struct('lb', obj.lb, 'ub', obj.ub, 'positive', obj.positive, 't_gm', obj.t_gm, ...
-                                            'weights', weights, 'niter', obj.niterGM, 'tol', obj.tolGM, 'prior', obj.prior);
+                                            'weights', weights, 'niter', obj.niterGM, 'tol', obj.tolGM, 'prior', obj.prior, ...
+                                            'nsamples', obj.nsamplesMC);
 
             knots_gp = cell(1, obj.system.K);                               % generalized profiling splines every state, so
             hidden_knots = unique([obj.knots{:}]);                          % hidden states need knots as well. Their
@@ -262,14 +238,6 @@ classdef EGM < handle
                                      'scale_model', obj.scaleGP, 'init_mode', obj.initGP, ...
                                      'ninner', obj.ninnerGP);
             if ~isempty(obj.nestedGP), obj.settings_gp.nested = obj.nestedGP; end
-
-            obj.settings_magi = struct('level', obj.levelMAGI, 'niter', obj.niterMAGI, ...
-                                       'nsteps', obj.nstepsMAGI, 'burnin', obj.burninMAGI, ...
-                                       'band', obj.bandMAGI, 'stepsize', obj.stepsizeMAGI, ...
-                                       'kernel', obj.kernelMAGI, 'sigma', obj.sigmaMAGI, ...
-                                       'fixed_sigma', obj.fixedsigmaMAGI, 'verbose', obj.verboseMAGI, ...
-                                       'summary', obj.summaryMAGI, 'init_mode', obj.initMAGI, ...
-                                       'positive', obj.positive, 'lb', obj.lb, 'ub', obj.ub);
 
             obj.settings_pc = struct('order', 4, 'knots', {knots_gp}, 'positive', obj.positive, ...
                                      'lb', obj.lb, 'ub', obj.ub, 'prior', obj.prior, 'M', obj.M_pc, ...
@@ -336,6 +304,7 @@ classdef EGM < handle
             obj.tolSM = max(1e-12, parser.Results.ConvergenceTolSM);
             obj.niterGM = max(1, round(parser.Results.MaxIterationsGM));
             obj.tolGM = max(1e-12, parser.Results.ConvergenceTolGM);
+            obj.nsamplesMC = round(parser.Results.SamplesMC);
 
             obj.M_gp = max(11, round(parser.Results.GridSizeGP));
             obj.niterGP = max(1, round(parser.Results.MaxIterationsGP));
@@ -346,19 +315,6 @@ classdef EGM < handle
             obj.ninnerGP = max(1, round(parser.Results.InnerIterationsGP));
             obj.hiddenknotsGP = parser.Results.HiddenKnotsGP;
             obj.nestedGP = parser.Results.NestedGP;
-
-            obj.levelMAGI = max(0, round(parser.Results.DiscretizationMAGI));
-            obj.niterMAGI = max(2, round(parser.Results.IterationsMAGI));
-            obj.nstepsMAGI = max(1, round(parser.Results.StepsMAGI));
-            obj.burninMAGI = parser.Results.BurninMAGI;
-            obj.bandMAGI = max(1, round(parser.Results.BandSizeMAGI));
-            obj.stepsizeMAGI = parser.Results.StepSizeMAGI;
-            obj.kernelMAGI = char(parser.Results.KernelMAGI);
-            obj.sigmaMAGI = parser.Results.SigmaMAGI;
-            obj.fixedsigmaMAGI = parser.Results.FixedSigmaMAGI;
-            obj.summaryMAGI = lower(char(parser.Results.SummaryMAGI));
-            obj.initMAGI = lower(char(parser.Results.InitializationMAGI));
-            obj.verboseMAGI = parser.Results.VerboseMAGI;
 
             obj.M_pc = max(11, round(parser.Results.GridSizePC));
             obj.niterPC = max(1, round(parser.Results.MaxIterationsPC));
@@ -374,9 +330,13 @@ classdef EGM < handle
             obj.solverPC = lower(char(parser.Results.SolverPC));
 
             obj.init = reshape(parser.Results.InitialConditions, 1, []);
-            obj.P_CV = parser.Results.PCV;
+            obj.P_CV = reshape(parser.Results.PCV, 1, []);
             obj.sigma = parser.Results.Sigma;
             obj.Q_mult = parser.Results.QMult;
+            obj.conserve = parser.Results.ConserveMoieties;
+            obj.icrescan = round(parser.Results.ICRescan);
+            obj.rescaleprior = parser.Results.RescaleICPrior;
+            obj.icscan = unique(reshape(parser.Results.ICScanStates, 1, []));
 
             obj.prior = parser.Results.Prior;
             obj.prior.mean = flatten(obj.prior.mean);
@@ -416,8 +376,14 @@ classdef EGM < handle
             obj.gm = GM(obj.system, obj.output, obj.settings_inference);
             
             obj.beta = zeros(obj.settings_inference.niter+1, obj.system.P); % allocate model parameter estimate iterations
+            M = obj.settings_inference.nsamples;                            % Monte Carlo E-step: standard normal draws for
+            if M > 0                                                        % the hidden trajectories, fixed over the EM
+                nH = obj.system.K - obj.data.L;                             % iterations (common random numbers); drawn
+                Z_MC = randn(length(obj.t_gm) * nH, M);                     % from the global stream, so rng() reproduces them
+            end
             
             tic
+            rescans = 0;                                                    % number of IC rescans performed
             for iter = 1:obj.settings_inference.niter                       % iterate model parameter estimates
                 if ~silent, fprintf('%d ', iter), end                       % optionally display iteration number
                                                                             % optimize initial condition prior mean
@@ -430,13 +396,30 @@ classdef EGM < handle
                 obj.filtered.covar = obj.augment_covariances(obj.filtered.covar, obj.output.variances_sm);
 
                                                                             % gradient matching step
-                obj.beta(iter+1, :) = obj.gm.estimate(obj.beta(iter, :), obj.filtered);
+                if M > 0                                                    % (IC scan above keeps the plug-in E-step)
+                    obj.beta(iter+1, :) = obj.gm.estimate_MC(obj.beta(iter, :), obj.filtered, Z_MC);
+                else
+                    obj.beta(iter+1, :) = obj.gm.estimate(obj.beta(iter, :), obj.filtered);
+                end
                 
                                                                             % optionally current relative step size
                 if ~mod(iter, 10) && ~silent, fprintf('(%.3e)\n', eucl_rel(obj.beta(iter, :), obj.beta(iter+1, :))), end
                 
-                if iter == obj.settings_inference.niter || ...              % break upon reaching step tolerance
-                   eucl_rel(obj.beta(iter, :), obj.beta(iter+1, :)) < obj.settings_inference.tol
+                converged = eucl_rel(obj.beta(iter, :), obj.beta(iter+1, :)) < obj.settings_inference.tol;
+                if converged && rescans < obj.icrescan && iter < obj.settings_inference.niter
+                    rescans = rescans + 1;                                  % optionally redo the IC scan with the converged
+                    x_prev = obj.filter.x_init;                             % estimate (the first scan used beta_init), and
+                    filtered_prev = obj.filtered;                           % keep iterating if it selects different ICs
+                    beta_rescan = obj.init_ICmean(obj.beta(iter+1, :));
+                    if ~isequal(x_prev, obj.filter.x_init)
+                        if ~silent, fprintf('[IC rescan %d] ', rescans), end
+                        obj.beta(iter+1, :) = beta_rescan;
+                        continue
+                    end
+                    obj.filtered = filtered_prev;                           % unchanged: restore converged EKS output
+                end
+
+                if iter == obj.settings_inference.niter || converged        % break upon reaching step tolerance
                     obj.beta = obj.beta(1:iter+1, :);
                     fprintf('(%.3e)\n', eucl_rel(obj.beta(iter, :), obj.beta(iter+1, :)))
                     break
@@ -490,10 +473,15 @@ classdef EGM < handle
                     uncertain = 4;
                 case "ERK_MAPK"                                         % scan unknown enzyme levels KK(0), P(0)
                     uncertain = [4 5];
+                case "ERK_MAPK_conserved"                               % all initial conditions known (zero)
+                    uncertain = [];
             end
+            if ~isempty(obj.icscan), uncertain = obj.icscan; end            % user-specified states override the defaults
                                                                             % all combinations of initial conditions to consider
             conditions = repmat(center', [1 length(multipliers) * ones(1, length(uncertain))]);
             switch length(uncertain)
+                case 0                                                      % nothing to scan: keep the supplied ICs
+                    conditions = center;
                 case 1
                     conditions(uncertain, :) = center(uncertain) * multipliers;
                     conditions = conditions';
@@ -508,6 +496,14 @@ classdef EGM < handle
                     if string(obj.system.name) == "repressilator"           % consider equal initial conditions for states 4-6 and 7-9  
                         conditions(:, [5 6]) = repmat(conditions(:, 4), 1, 2);
                         conditions(:, [8 9]) = repmat(conditions(:, 7), 1, 2);
+                    end
+                otherwise                                                   % full grid over three or more states
+                    n_unc = length(uncertain);                              % (length(multipliers)^n_unc combinations)
+                    grids = cell(1, n_unc);
+                    [grids{:}] = ndgrid(1:length(multipliers));
+                    conditions = repmat(center, numel(grids{1}), 1);
+                    for i = 1:n_unc
+                        conditions(:, uncertain(i)) = center(uncertain(i)) * multipliers(grids{i}(:))';
                     end
             end
 
@@ -648,54 +644,6 @@ classdef EGM < handle
         end
 
 
-        function out = estimate_MAGI(obj, beta_init, x_init)            % Estimate using manifold-constrained GP inference
-            silent = nargin == 3;
-
-            if nargin < 3 || isempty(x_init), x_init = obj.init; end        % default to the supplied IC guess
-            x_init = reshape(x_init, 1, []);
-            x_init(obj.data.observed) = obj.data.traces(1, :, 1);
-
-                                                                            % MAGI component (wraps the authors' sampler)
-            obj.magi = MAGI(obj.data, obj.system, obj.settings_magi, beta_init, x_init);
-
-            tic
-            out = obj.magi.optimize();                                      % posterior over trajectories and parameters
-            if silent, toc_est = toc; else, toc_est = toc, end   %#ok<NOPRT>
-
-            obj.beta = out.beta_magi;                                       % initial conditions from the posterior mean
-            obj.output = out;
-            int_data = obj.data;
-            int_data.init = obj.output.init;
-
-            try                                                             % integrate for comparability with the other
-                fitted = obj.system.integrate(obj.beta, int_data);          % estimators; MAGI itself needs no ODE solve
-                fitted_fine = obj.system.integrate(obj.beta, int_data, obj.data.t_fine);
-                dfitted = obj.system.rhs(fitted, obj.data.t, obj.beta);
-                dfitted_fine = obj.system.rhs(fitted_fine, obj.data.t_fine, obj.beta);
-            catch ME
-                disp(ME)                                                    % fall back on the sampled trajectories
-                fitted = interp1(out.tvec_magi', out.smoothed_magi, obj.data.t');
-                fitted_fine = interp1(out.tvec_magi', out.smoothed_magi, obj.data.t_fine');
-                dfitted = obj.system.rhs(fitted, obj.data.t, obj.beta);
-                dfitted_fine = obj.system.rhs(fitted_fine, obj.data.t_fine, obj.beta);
-            end
-
-            if obj.positive
-                fitted = max(1e-12, fitted);                                % force positive predicted states
-                fitted_fine = max(1e-12, fitted_fine);
-            end
-
-            obj.output.fitted = fitted;                                     % save results in output
-            obj.output.dfitted = dfitted;
-            obj.output.fitted_fine = fitted_fine;
-            obj.output.dfitted_fine = dfitted_fine;
-
-            obj.output.time = [0 toc_est];
-            obj.output.beta = obj.beta;
-            out = obj.output;
-        end
-
-
         function out = estimate_PC(obj, beta_init, x_init)              % Estimate using the Ramsay parameter cascade
             ws = warning('error', 'MATLAB:nearlySingularMatrix');
             silent = nargin == 3;
@@ -746,4 +694,4 @@ classdef EGM < handle
             warning(ws);
         end
     end
-end
+end

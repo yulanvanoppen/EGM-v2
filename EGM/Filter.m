@@ -16,6 +16,7 @@ classdef Filter < handle
         P_CV                                                                % initial condition prior CV
         
         C                                                                   % observation function
+        Pi                                                                  % process noise projector (conserved moieties)
     end
     
     
@@ -35,11 +36,49 @@ classdef Filter < handle
             
             obj.C = zeros(obj.L, obj.system.K);                             % observed state selector matrix
             obj.C(:, obj.data.observed) = eye(obj.L);                       % (extensible if necessary)
+
+            obj.Pi = eye(obj.system.K);                                     % optionally restrict process noise to
+            if isfield(obj.settings, 'conserve') && obj.settings.conserve   % directions that leave conserved
+                obj.Pi = obj.conservation_projector();                      % moieties (e.g. total enzyme) unchanged
+            end
+        end
+
+
+        function Pi = conservation_projector(obj)                       % Projector removing noise on conserved moieties
+            K = obj.system.K;                                               % conservation vectors c satisfy c'f(x) = 0 for
+            P = obj.system.P;                                               % all x and beta: find them numerically as the
+            n = 20*K;                                                       % null space of RHS evaluations at random points
+            stream = RandStream('mt19937ar', 'Seed', 0);                    % (own stream: leaves the global RNG untouched)
+            scale = max(abs(obj.x_init(:))', .1*mean(abs(obj.data.traces), 'all'));
+
+            F = [];
+            for rep = 1:3
+                X = scale .* exp(randn(stream, n, K));
+                beta = obj.system.k0' .* exp(randn(stream, 1, P));
+                F = [F; obj.system.rhs(X, zeros(1, n), beta)];              %#ok<AGROW>
+            end
+            F = F(all(isfinite(F), 2), :);
+
+            colscale = max(vecnorm(F, 2, 1), eps);                          % scale columns before the SVD
+            [~, S, V] = svd(F ./ colscale, 'econ');
+            sv = diag(S);
+            null_idx = sv < 1e-8 * max(sv);
+            Cons = (V(:, null_idx) ./ colscale')';                          % conservation vectors (rows)
+
+            if isempty(Cons)
+                Pi = eye(K);
+            else
+                Pi = eye(K) - Cons' * ((Cons * Cons') \ Cons);
+            end
         end
 
 
         function update_ICmean(obj, x)                                  % Set initial condition prior mean
             obj.x_init = x;
+            if isfield(obj.settings, 'rescale_prior') && obj.settings.rescale_prior
+                regularizer = .01 * mean(obj.data.traces, 'all');           % prior SDs proportional to the new mean
+                obj.P_init = diag((obj.P_CV .* obj.x_init).^2 + regularizer^2);
+            end
         end
 
         
@@ -197,14 +236,19 @@ classdef Filter < handle
             Phi_end = Phi(:, :, end);
             integrand = zeros(size(Phi));
             for tidx = 1:length(tout)                                       % precompute for efficiency
-                % Phiti_Sti = Phi(:, :, tidx) .* S_eval(:, tidx)';
-                Phiti_Sti = (Phi_end / Phi(:, :, tidx)) .* S_eval(:, tidx)';
+                Phiti_Sti = Phi(:, :, tidx) .* S_eval(:, tidx)';
+                % try
+                %     Phiti_Sti = (Phi_end / Phi(:, :, tidx)) .* S_eval(:, tidx)';
+                % catch 
+                %     Phiti_Sti = Phi_end * tryinv(Phi(:, :, tidx)) .* S_eval(:, tidx)';
+                % end
                 integrand(:, :, tidx) = Phiti_Sti * Phiti_Sti';
             end
 
             Q_it = reshape(trapz(tout, integrand, 3), K, K);                % (fast) trapezoidal integration
+            Q_it = obj.Pi * Q_it * obj.Pi';                                 % (identity unless conserving moieties)
             Phi_it = reshape(Phi(:, :, end), K, K);
         end
         
     end
-end
+end

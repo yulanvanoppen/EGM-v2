@@ -86,10 +86,14 @@ classdef TM < handle                                                    % Trajec
                     uncertain = 4;
                 case "ERK_MAPK"                                         % scan unknown enzyme levels KK(0), P(0)
                     uncertain = [4 5];
+                case "ERK_MAPK_conserved"                               % all initial conditions known (zero)
+                    uncertain = [];
             end
             
             conditions = repmat(center', [1 length(multipliers) * ones(1, length(uncertain))]);
             switch length(uncertain)
+                case 0                                                      % nothing to scan: keep the supplied ICs
+                    conditions = center;
                 case 1
                     conditions(uncertain, :) = center(uncertain) * multipliers;
                     conditions = conditions';
@@ -104,6 +108,14 @@ classdef TM < handle                                                    % Trajec
                     if string(obj.system.name) == "repressilator"
                         conditions(:, [5 6]) = repmat(conditions(:, 4), 1, 2);
                         conditions(:, [8 9]) = repmat(conditions(:, 7), 1, 2);
+                    end
+                otherwise                                                   % full grid over three or more states
+                    n_unc = length(uncertain);                              % (length(multipliers)^n_unc combinations)
+                    grids = cell(1, n_unc);
+                    [grids{:}] = ndgrid(1:length(multipliers));
+                    conditions = repmat(center, numel(grids{1}), 1);
+                    for i = 1:n_unc
+                        conditions(:, uncertain(i)) = center(uncertain(i)) * multipliers(grids{i}(:))';
                     end
             end
 

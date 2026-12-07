@@ -44,6 +44,26 @@ classdef Optimization < handle                                          % Genera
         end
 
 
+        function opt = QP(Hq, fq, lb, ub, prior)                        % Minimize b'Hq b/2 - fq'b (+ prior) within bounds
+            if nargin < 5, prior = struct('mean', 0, 'prec', 0); end        % (QPGLS with Hq = X'V^-1 X, fq = X'V^-1 Y;
+                                                                            % used for the Monte Carlo E-step, eq. S41)
+            H = Hq + prior.prec;
+            H = (H+H')/2;
+            f = -fq - prior.prec * prior.mean;
+
+            A = kron([-1; 1], eye(length(lb)));
+            b = [-lb ub]';
+            Aeq = zeros(0, length(lb));
+            beq = zeros(0, 1);
+            try
+                opt = mpcActiveSetSolver(H, f, A, b, Aeq, beq, false(2*length(lb), 1), Optimization.options_mpcActiveSet)';
+            catch ME
+                H = nearestSPD(H);
+                opt = mpcActiveSetSolver(H, f, A, b, Aeq, beq, false(2*length(lb), 1), Optimization.options_mpcActiveSet)';
+            end
+        end
+
+
         function coef = noise_parameters(start, pred, measurements)     % Particular optimizer for noise variance parameters
             ws = warning('off', 'MATLAB:nearlySingularMatrix');
             assert(numel(start) == 2)

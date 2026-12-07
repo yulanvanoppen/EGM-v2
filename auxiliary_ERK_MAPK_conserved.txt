@@ -1,0 +1,224 @@
+********** MODEL NAME
+ERK_MAPK_conserved
+
+********** MODEL NOTES
+Markevich et al. (2004) MAPK double phosphorylation/dephosphorylation with
+MAPKK (KK, kinase) and MKP3 (P, phosphatase); microscopic (mass-action) model
+with BioModels parameter values (BIOMD0000000026). Units: nM, s.
+Conservation-reduced form: the free species M, KK and P are eliminated through
+the conserved totals M_T, KK_T and P_T (fixed parameters), and the free
+phosphorylated species through the measured totals:
+  Mpt  = Mp + Mp_KK + Mp_P + Mp_P_star   (y1, total single-phosphorylated MAPK)
+  Mppt = Mpp + Mpp_P                     (y2, total double-phosphorylated MAPK)
+so that
+  KK  = KK_T - M_KK - Mp_KK
+  P   = P_T - Mpp_P - Mp_P - Mp_P_star - M_P
+  M   = M_T - Mpt - Mppt - M_KK - M_P
+  Mp  = Mpt - Mp_KK - Mp_P - Mp_P_star
+  Mpp = Mppt - Mpp_P
+Reactions (inlined below; EGM does not support MODEL VARIABLES/REACTIONS):
+  v1 = k1*M*KK - k_1*M_KK      v2 = k2*M_KK
+  v3 = k3*Mp*KK - k_3*Mp_KK    v4 = k4*Mp_KK
+  v5 = h1*Mpp*P - h_1*Mpp_P    v6 = h2*Mpp_P
+  v7 = h3*Mp_P - h_3*Mp*P      v8 = h4*Mp*P - h_4*Mp_P_star
+  v9 = h5*Mp_P_star            v10 = h6*M_P - h_6*M*P
+The totals must be fixed (FixedParameters) to keep the RHS linear in the
+estimated parameters.
+
+********** MODEL STATES
+d/dt(Mpt) = (k2*M_KK) - (k4*Mp_KK) + (h2*Mpp_P) - (h5*Mp_P_star)
+d/dt(Mppt) = (k4*Mp_KK) - (h2*Mpp_P)
+d/dt(M_KK) = (k1*(M_T-Mpt-Mppt-M_KK-M_P)*(KK_T-M_KK-Mp_KK) - k_1*M_KK) - (k2*M_KK)
+d/dt(Mp_KK) = (k3*(Mpt-Mp_KK-Mp_P-Mp_P_star)*(KK_T-M_KK-Mp_KK) - k_3*Mp_KK) - (k4*Mp_KK)
+d/dt(Mpp_P) = (h1*(Mppt-Mpp_P)*(P_T-Mpp_P-Mp_P-Mp_P_star-M_P) - h_1*Mpp_P) - (h2*Mpp_P)
+d/dt(Mp_P) = (h2*Mpp_P) - (h3*Mp_P - h_3*(Mpt-Mp_KK-Mp_P-Mp_P_star)*(P_T-Mpp_P-Mp_P-Mp_P_star-M_P))
+d/dt(Mp_P_star) = (h4*(Mpt-Mp_KK-Mp_P-Mp_P_star)*(P_T-Mpp_P-Mp_P-Mp_P_star-M_P) - h_4*Mp_P_star) - (h5*Mp_P_star)
+d/dt(M_P) = (h5*Mp_P_star) - (h6*M_P - h_6*(M_T-Mpt-Mppt-M_KK-M_P)*(P_T-Mpp_P-Mp_P-Mp_P_star-M_P))
+
+d/dt(Ph0101) = Ph0301*k2 - Ph0401*k4 + Ph0501*h2 - Ph0701*h5
+d/dt(Ph0201) = Ph0401*k4 - Ph0501*h2
+d/dt(Ph0301) = -KK_T*Ph0101*k1 - KK_T*Ph0201*k1 - KK_T*Ph0301*k1 - KK_T*Ph0801*k1 + M_KK*Ph0101*k1 + M_KK*Ph0201*k1 + 2*M_KK*Ph0301*k1 + M_KK*Ph0401*k1 + M_KK*Ph0801*k1 + M_P*Ph0301*k1 + M_P*Ph0401*k1 - M_T*Ph0301*k1 - M_T*Ph0401*k1 + Mp_KK*Ph0101*k1 + Mp_KK*Ph0201*k1 + Mp_KK*Ph0301*k1 + Mp_KK*Ph0801*k1 + Mppt*Ph0301*k1 + Mppt*Ph0401*k1 + Mpt*Ph0301*k1 + Mpt*Ph0401*k1 - Ph0301*k2 - Ph0301*k_1
+d/dt(Ph0401) = KK_T*Ph0101*k3 - KK_T*Ph0401*k3 - KK_T*Ph0601*k3 - KK_T*Ph0701*k3 - M_KK*Ph0101*k3 + M_KK*Ph0401*k3 + M_KK*Ph0601*k3 + M_KK*Ph0701*k3 - Mp_KK*Ph0101*k3 + Mp_KK*Ph0301*k3 + 2*Mp_KK*Ph0401*k3 + Mp_KK*Ph0601*k3 + Mp_KK*Ph0701*k3 + Mp_P*Ph0301*k3 + Mp_P*Ph0401*k3 + Mp_P_star*Ph0301*k3 + Mp_P_star*Ph0401*k3 - Mpt*Ph0301*k3 - Mpt*Ph0401*k3 - Ph0401*k4 - Ph0401*k_3
+d/dt(Ph0501) = -M_P*Ph0201*h1 + M_P*Ph0501*h1 - Mp_P*Ph0201*h1 + Mp_P*Ph0501*h1 - Mp_P_star*Ph0201*h1 + Mp_P_star*Ph0501*h1 - Mpp_P*Ph0201*h1 + 2*Mpp_P*Ph0501*h1 + Mpp_P*Ph0601*h1 + Mpp_P*Ph0701*h1 + Mpp_P*Ph0801*h1 - Mppt*Ph0501*h1 - Mppt*Ph0601*h1 - Mppt*Ph0701*h1 - Mppt*Ph0801*h1 + P_T*Ph0201*h1 - P_T*Ph0501*h1 - Ph0501*h2 - Ph0501*h_1
+d/dt(Ph0601) = -M_P*Ph0101*h_3 + M_P*Ph0401*h_3 + M_P*Ph0601*h_3 + M_P*Ph0701*h_3 + Mp_KK*Ph0501*h_3 + Mp_KK*Ph0601*h_3 + Mp_KK*Ph0701*h_3 + Mp_KK*Ph0801*h_3 - Mp_P*Ph0101*h_3 + Mp_P*Ph0401*h_3 + Mp_P*Ph0501*h_3 + 2*Mp_P*Ph0601*h_3 + 2*Mp_P*Ph0701*h_3 + Mp_P*Ph0801*h_3 - Mp_P_star*Ph0101*h_3 + Mp_P_star*Ph0401*h_3 + Mp_P_star*Ph0501*h_3 + 2*Mp_P_star*Ph0601*h_3 + 2*Mp_P_star*Ph0701*h_3 + Mp_P_star*Ph0801*h_3 - Mpp_P*Ph0101*h_3 + Mpp_P*Ph0401*h_3 + Mpp_P*Ph0601*h_3 + Mpp_P*Ph0701*h_3 - Mpt*Ph0501*h_3 - Mpt*Ph0601*h_3 - Mpt*Ph0701*h_3 - Mpt*Ph0801*h_3 + P_T*Ph0101*h_3 - P_T*Ph0401*h_3 - P_T*Ph0601*h_3 - P_T*Ph0701*h_3 + Ph0501*h2 - Ph0601*h3
+d/dt(Ph0701) = -M_P*Ph0101*h4 + M_P*Ph0401*h4 + M_P*Ph0601*h4 + M_P*Ph0701*h4 + Mp_KK*Ph0501*h4 + Mp_KK*Ph0601*h4 + Mp_KK*Ph0701*h4 + Mp_KK*Ph0801*h4 - Mp_P*Ph0101*h4 + Mp_P*Ph0401*h4 + Mp_P*Ph0501*h4 + 2*Mp_P*Ph0601*h4 + 2*Mp_P*Ph0701*h4 + Mp_P*Ph0801*h4 - Mp_P_star*Ph0101*h4 + Mp_P_star*Ph0401*h4 + Mp_P_star*Ph0501*h4 + 2*Mp_P_star*Ph0601*h4 + 2*Mp_P_star*Ph0701*h4 + Mp_P_star*Ph0801*h4 - Mpp_P*Ph0101*h4 + Mpp_P*Ph0401*h4 + Mpp_P*Ph0601*h4 + Mpp_P*Ph0701*h4 - Mpt*Ph0501*h4 - Mpt*Ph0601*h4 - Mpt*Ph0701*h4 - Mpt*Ph0801*h4 + P_T*Ph0101*h4 - P_T*Ph0401*h4 - P_T*Ph0601*h4 - P_T*Ph0701*h4 - Ph0701*h5 - Ph0701*h_4
+d/dt(Ph0801) = M_KK*Ph0501*h_6 + M_KK*Ph0601*h_6 + M_KK*Ph0701*h_6 + M_KK*Ph0801*h_6 + M_P*Ph0101*h_6 + M_P*Ph0201*h_6 + M_P*Ph0301*h_6 + M_P*Ph0501*h_6 + M_P*Ph0601*h_6 + M_P*Ph0701*h_6 + 2*M_P*Ph0801*h_6 - M_T*Ph0501*h_6 - M_T*Ph0601*h_6 - M_T*Ph0701*h_6 - M_T*Ph0801*h_6 + Mp_P*Ph0101*h_6 + Mp_P*Ph0201*h_6 + Mp_P*Ph0301*h_6 + Mp_P*Ph0801*h_6 + Mp_P_star*Ph0101*h_6 + Mp_P_star*Ph0201*h_6 + Mp_P_star*Ph0301*h_6 + Mp_P_star*Ph0801*h_6 + Mpp_P*Ph0101*h_6 + Mpp_P*Ph0201*h_6 + Mpp_P*Ph0301*h_6 + Mpp_P*Ph0801*h_6 + Mppt*Ph0501*h_6 + Mppt*Ph0601*h_6 + Mppt*Ph0701*h_6 + Mppt*Ph0801*h_6 + Mpt*Ph0501*h_6 + Mpt*Ph0601*h_6 + Mpt*Ph0701*h_6 + Mpt*Ph0801*h_6 - P_T*Ph0101*h_6 - P_T*Ph0201*h_6 - P_T*Ph0301*h_6 - P_T*Ph0801*h_6 + Ph0701*h5 - Ph0801*h6
+
+d/dt(Ph0102) = Ph0302*k2 - Ph0402*k4 + Ph0502*h2 - Ph0702*h5
+d/dt(Ph0202) = Ph0402*k4 - Ph0502*h2
+d/dt(Ph0302) = -KK_T*Ph0102*k1 - KK_T*Ph0202*k1 - KK_T*Ph0302*k1 - KK_T*Ph0802*k1 + M_KK*Ph0102*k1 + M_KK*Ph0202*k1 + 2*M_KK*Ph0302*k1 + M_KK*Ph0402*k1 + M_KK*Ph0802*k1 + M_P*Ph0302*k1 + M_P*Ph0402*k1 - M_T*Ph0302*k1 - M_T*Ph0402*k1 + Mp_KK*Ph0102*k1 + Mp_KK*Ph0202*k1 + Mp_KK*Ph0302*k1 + Mp_KK*Ph0802*k1 + Mppt*Ph0302*k1 + Mppt*Ph0402*k1 + Mpt*Ph0302*k1 + Mpt*Ph0402*k1 - Ph0302*k2 - Ph0302*k_1
+d/dt(Ph0402) = KK_T*Ph0102*k3 - KK_T*Ph0402*k3 - KK_T*Ph0602*k3 - KK_T*Ph0702*k3 - M_KK*Ph0102*k3 + M_KK*Ph0402*k3 + M_KK*Ph0602*k3 + M_KK*Ph0702*k3 - Mp_KK*Ph0102*k3 + Mp_KK*Ph0302*k3 + 2*Mp_KK*Ph0402*k3 + Mp_KK*Ph0602*k3 + Mp_KK*Ph0702*k3 + Mp_P*Ph0302*k3 + Mp_P*Ph0402*k3 + Mp_P_star*Ph0302*k3 + Mp_P_star*Ph0402*k3 - Mpt*Ph0302*k3 - Mpt*Ph0402*k3 - Ph0402*k4 - Ph0402*k_3
+d/dt(Ph0502) = -M_P*Ph0202*h1 + M_P*Ph0502*h1 - Mp_P*Ph0202*h1 + Mp_P*Ph0502*h1 - Mp_P_star*Ph0202*h1 + Mp_P_star*Ph0502*h1 - Mpp_P*Ph0202*h1 + 2*Mpp_P*Ph0502*h1 + Mpp_P*Ph0602*h1 + Mpp_P*Ph0702*h1 + Mpp_P*Ph0802*h1 - Mppt*Ph0502*h1 - Mppt*Ph0602*h1 - Mppt*Ph0702*h1 - Mppt*Ph0802*h1 + P_T*Ph0202*h1 - P_T*Ph0502*h1 - Ph0502*h2 - Ph0502*h_1
+d/dt(Ph0602) = -M_P*Ph0102*h_3 + M_P*Ph0402*h_3 + M_P*Ph0602*h_3 + M_P*Ph0702*h_3 + Mp_KK*Ph0502*h_3 + Mp_KK*Ph0602*h_3 + Mp_KK*Ph0702*h_3 + Mp_KK*Ph0802*h_3 - Mp_P*Ph0102*h_3 + Mp_P*Ph0402*h_3 + Mp_P*Ph0502*h_3 + 2*Mp_P*Ph0602*h_3 + 2*Mp_P*Ph0702*h_3 + Mp_P*Ph0802*h_3 - Mp_P_star*Ph0102*h_3 + Mp_P_star*Ph0402*h_3 + Mp_P_star*Ph0502*h_3 + 2*Mp_P_star*Ph0602*h_3 + 2*Mp_P_star*Ph0702*h_3 + Mp_P_star*Ph0802*h_3 - Mpp_P*Ph0102*h_3 + Mpp_P*Ph0402*h_3 + Mpp_P*Ph0602*h_3 + Mpp_P*Ph0702*h_3 - Mpt*Ph0502*h_3 - Mpt*Ph0602*h_3 - Mpt*Ph0702*h_3 - Mpt*Ph0802*h_3 + P_T*Ph0102*h_3 - P_T*Ph0402*h_3 - P_T*Ph0602*h_3 - P_T*Ph0702*h_3 + Ph0502*h2 - Ph0602*h3
+d/dt(Ph0702) = -M_P*Ph0102*h4 + M_P*Ph0402*h4 + M_P*Ph0602*h4 + M_P*Ph0702*h4 + Mp_KK*Ph0502*h4 + Mp_KK*Ph0602*h4 + Mp_KK*Ph0702*h4 + Mp_KK*Ph0802*h4 - Mp_P*Ph0102*h4 + Mp_P*Ph0402*h4 + Mp_P*Ph0502*h4 + 2*Mp_P*Ph0602*h4 + 2*Mp_P*Ph0702*h4 + Mp_P*Ph0802*h4 - Mp_P_star*Ph0102*h4 + Mp_P_star*Ph0402*h4 + Mp_P_star*Ph0502*h4 + 2*Mp_P_star*Ph0602*h4 + 2*Mp_P_star*Ph0702*h4 + Mp_P_star*Ph0802*h4 - Mpp_P*Ph0102*h4 + Mpp_P*Ph0402*h4 + Mpp_P*Ph0602*h4 + Mpp_P*Ph0702*h4 - Mpt*Ph0502*h4 - Mpt*Ph0602*h4 - Mpt*Ph0702*h4 - Mpt*Ph0802*h4 + P_T*Ph0102*h4 - P_T*Ph0402*h4 - P_T*Ph0602*h4 - P_T*Ph0702*h4 - Ph0702*h5 - Ph0702*h_4
+d/dt(Ph0802) = M_KK*Ph0502*h_6 + M_KK*Ph0602*h_6 + M_KK*Ph0702*h_6 + M_KK*Ph0802*h_6 + M_P*Ph0102*h_6 + M_P*Ph0202*h_6 + M_P*Ph0302*h_6 + M_P*Ph0502*h_6 + M_P*Ph0602*h_6 + M_P*Ph0702*h_6 + 2*M_P*Ph0802*h_6 - M_T*Ph0502*h_6 - M_T*Ph0602*h_6 - M_T*Ph0702*h_6 - M_T*Ph0802*h_6 + Mp_P*Ph0102*h_6 + Mp_P*Ph0202*h_6 + Mp_P*Ph0302*h_6 + Mp_P*Ph0802*h_6 + Mp_P_star*Ph0102*h_6 + Mp_P_star*Ph0202*h_6 + Mp_P_star*Ph0302*h_6 + Mp_P_star*Ph0802*h_6 + Mpp_P*Ph0102*h_6 + Mpp_P*Ph0202*h_6 + Mpp_P*Ph0302*h_6 + Mpp_P*Ph0802*h_6 + Mppt*Ph0502*h_6 + Mppt*Ph0602*h_6 + Mppt*Ph0702*h_6 + Mppt*Ph0802*h_6 + Mpt*Ph0502*h_6 + Mpt*Ph0602*h_6 + Mpt*Ph0702*h_6 + Mpt*Ph0802*h_6 - P_T*Ph0102*h_6 - P_T*Ph0202*h_6 - P_T*Ph0302*h_6 - P_T*Ph0802*h_6 + Ph0702*h5 - Ph0802*h6
+
+d/dt(Ph0103) = Ph0303*k2 - Ph0403*k4 + Ph0503*h2 - Ph0703*h5
+d/dt(Ph0203) = Ph0403*k4 - Ph0503*h2
+d/dt(Ph0303) = -KK_T*Ph0103*k1 - KK_T*Ph0203*k1 - KK_T*Ph0303*k1 - KK_T*Ph0803*k1 + M_KK*Ph0103*k1 + M_KK*Ph0203*k1 + 2*M_KK*Ph0303*k1 + M_KK*Ph0403*k1 + M_KK*Ph0803*k1 + M_P*Ph0303*k1 + M_P*Ph0403*k1 - M_T*Ph0303*k1 - M_T*Ph0403*k1 + Mp_KK*Ph0103*k1 + Mp_KK*Ph0203*k1 + Mp_KK*Ph0303*k1 + Mp_KK*Ph0803*k1 + Mppt*Ph0303*k1 + Mppt*Ph0403*k1 + Mpt*Ph0303*k1 + Mpt*Ph0403*k1 - Ph0303*k2 - Ph0303*k_1
+d/dt(Ph0403) = KK_T*Ph0103*k3 - KK_T*Ph0403*k3 - KK_T*Ph0603*k3 - KK_T*Ph0703*k3 - M_KK*Ph0103*k3 + M_KK*Ph0403*k3 + M_KK*Ph0603*k3 + M_KK*Ph0703*k3 - Mp_KK*Ph0103*k3 + Mp_KK*Ph0303*k3 + 2*Mp_KK*Ph0403*k3 + Mp_KK*Ph0603*k3 + Mp_KK*Ph0703*k3 + Mp_P*Ph0303*k3 + Mp_P*Ph0403*k3 + Mp_P_star*Ph0303*k3 + Mp_P_star*Ph0403*k3 - Mpt*Ph0303*k3 - Mpt*Ph0403*k3 - Ph0403*k4 - Ph0403*k_3
+d/dt(Ph0503) = -M_P*Ph0203*h1 + M_P*Ph0503*h1 - Mp_P*Ph0203*h1 + Mp_P*Ph0503*h1 - Mp_P_star*Ph0203*h1 + Mp_P_star*Ph0503*h1 - Mpp_P*Ph0203*h1 + 2*Mpp_P*Ph0503*h1 + Mpp_P*Ph0603*h1 + Mpp_P*Ph0703*h1 + Mpp_P*Ph0803*h1 - Mppt*Ph0503*h1 - Mppt*Ph0603*h1 - Mppt*Ph0703*h1 - Mppt*Ph0803*h1 + P_T*Ph0203*h1 - P_T*Ph0503*h1 - Ph0503*h2 - Ph0503*h_1
+d/dt(Ph0603) = -M_P*Ph0103*h_3 + M_P*Ph0403*h_3 + M_P*Ph0603*h_3 + M_P*Ph0703*h_3 + Mp_KK*Ph0503*h_3 + Mp_KK*Ph0603*h_3 + Mp_KK*Ph0703*h_3 + Mp_KK*Ph0803*h_3 - Mp_P*Ph0103*h_3 + Mp_P*Ph0403*h_3 + Mp_P*Ph0503*h_3 + 2*Mp_P*Ph0603*h_3 + 2*Mp_P*Ph0703*h_3 + Mp_P*Ph0803*h_3 - Mp_P_star*Ph0103*h_3 + Mp_P_star*Ph0403*h_3 + Mp_P_star*Ph0503*h_3 + 2*Mp_P_star*Ph0603*h_3 + 2*Mp_P_star*Ph0703*h_3 + Mp_P_star*Ph0803*h_3 - Mpp_P*Ph0103*h_3 + Mpp_P*Ph0403*h_3 + Mpp_P*Ph0603*h_3 + Mpp_P*Ph0703*h_3 - Mpt*Ph0503*h_3 - Mpt*Ph0603*h_3 - Mpt*Ph0703*h_3 - Mpt*Ph0803*h_3 + P_T*Ph0103*h_3 - P_T*Ph0403*h_3 - P_T*Ph0603*h_3 - P_T*Ph0703*h_3 + Ph0503*h2 - Ph0603*h3
+d/dt(Ph0703) = -M_P*Ph0103*h4 + M_P*Ph0403*h4 + M_P*Ph0603*h4 + M_P*Ph0703*h4 + Mp_KK*Ph0503*h4 + Mp_KK*Ph0603*h4 + Mp_KK*Ph0703*h4 + Mp_KK*Ph0803*h4 - Mp_P*Ph0103*h4 + Mp_P*Ph0403*h4 + Mp_P*Ph0503*h4 + 2*Mp_P*Ph0603*h4 + 2*Mp_P*Ph0703*h4 + Mp_P*Ph0803*h4 - Mp_P_star*Ph0103*h4 + Mp_P_star*Ph0403*h4 + Mp_P_star*Ph0503*h4 + 2*Mp_P_star*Ph0603*h4 + 2*Mp_P_star*Ph0703*h4 + Mp_P_star*Ph0803*h4 - Mpp_P*Ph0103*h4 + Mpp_P*Ph0403*h4 + Mpp_P*Ph0603*h4 + Mpp_P*Ph0703*h4 - Mpt*Ph0503*h4 - Mpt*Ph0603*h4 - Mpt*Ph0703*h4 - Mpt*Ph0803*h4 + P_T*Ph0103*h4 - P_T*Ph0403*h4 - P_T*Ph0603*h4 - P_T*Ph0703*h4 - Ph0703*h5 - Ph0703*h_4
+d/dt(Ph0803) = M_KK*Ph0503*h_6 + M_KK*Ph0603*h_6 + M_KK*Ph0703*h_6 + M_KK*Ph0803*h_6 + M_P*Ph0103*h_6 + M_P*Ph0203*h_6 + M_P*Ph0303*h_6 + M_P*Ph0503*h_6 + M_P*Ph0603*h_6 + M_P*Ph0703*h_6 + 2*M_P*Ph0803*h_6 - M_T*Ph0503*h_6 - M_T*Ph0603*h_6 - M_T*Ph0703*h_6 - M_T*Ph0803*h_6 + Mp_P*Ph0103*h_6 + Mp_P*Ph0203*h_6 + Mp_P*Ph0303*h_6 + Mp_P*Ph0803*h_6 + Mp_P_star*Ph0103*h_6 + Mp_P_star*Ph0203*h_6 + Mp_P_star*Ph0303*h_6 + Mp_P_star*Ph0803*h_6 + Mpp_P*Ph0103*h_6 + Mpp_P*Ph0203*h_6 + Mpp_P*Ph0303*h_6 + Mpp_P*Ph0803*h_6 + Mppt*Ph0503*h_6 + Mppt*Ph0603*h_6 + Mppt*Ph0703*h_6 + Mppt*Ph0803*h_6 + Mpt*Ph0503*h_6 + Mpt*Ph0603*h_6 + Mpt*Ph0703*h_6 + Mpt*Ph0803*h_6 - P_T*Ph0103*h_6 - P_T*Ph0203*h_6 - P_T*Ph0303*h_6 - P_T*Ph0803*h_6 + Ph0703*h5 - Ph0803*h6
+
+d/dt(Ph0104) = Ph0304*k2 - Ph0404*k4 + Ph0504*h2 - Ph0704*h5
+d/dt(Ph0204) = Ph0404*k4 - Ph0504*h2
+d/dt(Ph0304) = -KK_T*Ph0104*k1 - KK_T*Ph0204*k1 - KK_T*Ph0304*k1 - KK_T*Ph0804*k1 + M_KK*Ph0104*k1 + M_KK*Ph0204*k1 + 2*M_KK*Ph0304*k1 + M_KK*Ph0404*k1 + M_KK*Ph0804*k1 + M_P*Ph0304*k1 + M_P*Ph0404*k1 - M_T*Ph0304*k1 - M_T*Ph0404*k1 + Mp_KK*Ph0104*k1 + Mp_KK*Ph0204*k1 + Mp_KK*Ph0304*k1 + Mp_KK*Ph0804*k1 + Mppt*Ph0304*k1 + Mppt*Ph0404*k1 + Mpt*Ph0304*k1 + Mpt*Ph0404*k1 - Ph0304*k2 - Ph0304*k_1
+d/dt(Ph0404) = KK_T*Ph0104*k3 - KK_T*Ph0404*k3 - KK_T*Ph0604*k3 - KK_T*Ph0704*k3 - M_KK*Ph0104*k3 + M_KK*Ph0404*k3 + M_KK*Ph0604*k3 + M_KK*Ph0704*k3 - Mp_KK*Ph0104*k3 + Mp_KK*Ph0304*k3 + 2*Mp_KK*Ph0404*k3 + Mp_KK*Ph0604*k3 + Mp_KK*Ph0704*k3 + Mp_P*Ph0304*k3 + Mp_P*Ph0404*k3 + Mp_P_star*Ph0304*k3 + Mp_P_star*Ph0404*k3 - Mpt*Ph0304*k3 - Mpt*Ph0404*k3 - Ph0404*k4 - Ph0404*k_3
+d/dt(Ph0504) = -M_P*Ph0204*h1 + M_P*Ph0504*h1 - Mp_P*Ph0204*h1 + Mp_P*Ph0504*h1 - Mp_P_star*Ph0204*h1 + Mp_P_star*Ph0504*h1 - Mpp_P*Ph0204*h1 + 2*Mpp_P*Ph0504*h1 + Mpp_P*Ph0604*h1 + Mpp_P*Ph0704*h1 + Mpp_P*Ph0804*h1 - Mppt*Ph0504*h1 - Mppt*Ph0604*h1 - Mppt*Ph0704*h1 - Mppt*Ph0804*h1 + P_T*Ph0204*h1 - P_T*Ph0504*h1 - Ph0504*h2 - Ph0504*h_1
+d/dt(Ph0604) = -M_P*Ph0104*h_3 + M_P*Ph0404*h_3 + M_P*Ph0604*h_3 + M_P*Ph0704*h_3 + Mp_KK*Ph0504*h_3 + Mp_KK*Ph0604*h_3 + Mp_KK*Ph0704*h_3 + Mp_KK*Ph0804*h_3 - Mp_P*Ph0104*h_3 + Mp_P*Ph0404*h_3 + Mp_P*Ph0504*h_3 + 2*Mp_P*Ph0604*h_3 + 2*Mp_P*Ph0704*h_3 + Mp_P*Ph0804*h_3 - Mp_P_star*Ph0104*h_3 + Mp_P_star*Ph0404*h_3 + Mp_P_star*Ph0504*h_3 + 2*Mp_P_star*Ph0604*h_3 + 2*Mp_P_star*Ph0704*h_3 + Mp_P_star*Ph0804*h_3 - Mpp_P*Ph0104*h_3 + Mpp_P*Ph0404*h_3 + Mpp_P*Ph0604*h_3 + Mpp_P*Ph0704*h_3 - Mpt*Ph0504*h_3 - Mpt*Ph0604*h_3 - Mpt*Ph0704*h_3 - Mpt*Ph0804*h_3 + P_T*Ph0104*h_3 - P_T*Ph0404*h_3 - P_T*Ph0604*h_3 - P_T*Ph0704*h_3 + Ph0504*h2 - Ph0604*h3
+d/dt(Ph0704) = -M_P*Ph0104*h4 + M_P*Ph0404*h4 + M_P*Ph0604*h4 + M_P*Ph0704*h4 + Mp_KK*Ph0504*h4 + Mp_KK*Ph0604*h4 + Mp_KK*Ph0704*h4 + Mp_KK*Ph0804*h4 - Mp_P*Ph0104*h4 + Mp_P*Ph0404*h4 + Mp_P*Ph0504*h4 + 2*Mp_P*Ph0604*h4 + 2*Mp_P*Ph0704*h4 + Mp_P*Ph0804*h4 - Mp_P_star*Ph0104*h4 + Mp_P_star*Ph0404*h4 + Mp_P_star*Ph0504*h4 + 2*Mp_P_star*Ph0604*h4 + 2*Mp_P_star*Ph0704*h4 + Mp_P_star*Ph0804*h4 - Mpp_P*Ph0104*h4 + Mpp_P*Ph0404*h4 + Mpp_P*Ph0604*h4 + Mpp_P*Ph0704*h4 - Mpt*Ph0504*h4 - Mpt*Ph0604*h4 - Mpt*Ph0704*h4 - Mpt*Ph0804*h4 + P_T*Ph0104*h4 - P_T*Ph0404*h4 - P_T*Ph0604*h4 - P_T*Ph0704*h4 - Ph0704*h5 - Ph0704*h_4
+d/dt(Ph0804) = M_KK*Ph0504*h_6 + M_KK*Ph0604*h_6 + M_KK*Ph0704*h_6 + M_KK*Ph0804*h_6 + M_P*Ph0104*h_6 + M_P*Ph0204*h_6 + M_P*Ph0304*h_6 + M_P*Ph0504*h_6 + M_P*Ph0604*h_6 + M_P*Ph0704*h_6 + 2*M_P*Ph0804*h_6 - M_T*Ph0504*h_6 - M_T*Ph0604*h_6 - M_T*Ph0704*h_6 - M_T*Ph0804*h_6 + Mp_P*Ph0104*h_6 + Mp_P*Ph0204*h_6 + Mp_P*Ph0304*h_6 + Mp_P*Ph0804*h_6 + Mp_P_star*Ph0104*h_6 + Mp_P_star*Ph0204*h_6 + Mp_P_star*Ph0304*h_6 + Mp_P_star*Ph0804*h_6 + Mpp_P*Ph0104*h_6 + Mpp_P*Ph0204*h_6 + Mpp_P*Ph0304*h_6 + Mpp_P*Ph0804*h_6 + Mppt*Ph0504*h_6 + Mppt*Ph0604*h_6 + Mppt*Ph0704*h_6 + Mppt*Ph0804*h_6 + Mpt*Ph0504*h_6 + Mpt*Ph0604*h_6 + Mpt*Ph0704*h_6 + Mpt*Ph0804*h_6 - P_T*Ph0104*h_6 - P_T*Ph0204*h_6 - P_T*Ph0304*h_6 - P_T*Ph0804*h_6 + Ph0704*h5 - Ph0804*h6
+
+d/dt(Ph0105) = Ph0305*k2 - Ph0405*k4 + Ph0505*h2 - Ph0705*h5
+d/dt(Ph0205) = Ph0405*k4 - Ph0505*h2
+d/dt(Ph0305) = -KK_T*Ph0105*k1 - KK_T*Ph0205*k1 - KK_T*Ph0305*k1 - KK_T*Ph0805*k1 + M_KK*Ph0105*k1 + M_KK*Ph0205*k1 + 2*M_KK*Ph0305*k1 + M_KK*Ph0405*k1 + M_KK*Ph0805*k1 + M_P*Ph0305*k1 + M_P*Ph0405*k1 - M_T*Ph0305*k1 - M_T*Ph0405*k1 + Mp_KK*Ph0105*k1 + Mp_KK*Ph0205*k1 + Mp_KK*Ph0305*k1 + Mp_KK*Ph0805*k1 + Mppt*Ph0305*k1 + Mppt*Ph0405*k1 + Mpt*Ph0305*k1 + Mpt*Ph0405*k1 - Ph0305*k2 - Ph0305*k_1
+d/dt(Ph0405) = KK_T*Ph0105*k3 - KK_T*Ph0405*k3 - KK_T*Ph0605*k3 - KK_T*Ph0705*k3 - M_KK*Ph0105*k3 + M_KK*Ph0405*k3 + M_KK*Ph0605*k3 + M_KK*Ph0705*k3 - Mp_KK*Ph0105*k3 + Mp_KK*Ph0305*k3 + 2*Mp_KK*Ph0405*k3 + Mp_KK*Ph0605*k3 + Mp_KK*Ph0705*k3 + Mp_P*Ph0305*k3 + Mp_P*Ph0405*k3 + Mp_P_star*Ph0305*k3 + Mp_P_star*Ph0405*k3 - Mpt*Ph0305*k3 - Mpt*Ph0405*k3 - Ph0405*k4 - Ph0405*k_3
+d/dt(Ph0505) = -M_P*Ph0205*h1 + M_P*Ph0505*h1 - Mp_P*Ph0205*h1 + Mp_P*Ph0505*h1 - Mp_P_star*Ph0205*h1 + Mp_P_star*Ph0505*h1 - Mpp_P*Ph0205*h1 + 2*Mpp_P*Ph0505*h1 + Mpp_P*Ph0605*h1 + Mpp_P*Ph0705*h1 + Mpp_P*Ph0805*h1 - Mppt*Ph0505*h1 - Mppt*Ph0605*h1 - Mppt*Ph0705*h1 - Mppt*Ph0805*h1 + P_T*Ph0205*h1 - P_T*Ph0505*h1 - Ph0505*h2 - Ph0505*h_1
+d/dt(Ph0605) = -M_P*Ph0105*h_3 + M_P*Ph0405*h_3 + M_P*Ph0605*h_3 + M_P*Ph0705*h_3 + Mp_KK*Ph0505*h_3 + Mp_KK*Ph0605*h_3 + Mp_KK*Ph0705*h_3 + Mp_KK*Ph0805*h_3 - Mp_P*Ph0105*h_3 + Mp_P*Ph0405*h_3 + Mp_P*Ph0505*h_3 + 2*Mp_P*Ph0605*h_3 + 2*Mp_P*Ph0705*h_3 + Mp_P*Ph0805*h_3 - Mp_P_star*Ph0105*h_3 + Mp_P_star*Ph0405*h_3 + Mp_P_star*Ph0505*h_3 + 2*Mp_P_star*Ph0605*h_3 + 2*Mp_P_star*Ph0705*h_3 + Mp_P_star*Ph0805*h_3 - Mpp_P*Ph0105*h_3 + Mpp_P*Ph0405*h_3 + Mpp_P*Ph0605*h_3 + Mpp_P*Ph0705*h_3 - Mpt*Ph0505*h_3 - Mpt*Ph0605*h_3 - Mpt*Ph0705*h_3 - Mpt*Ph0805*h_3 + P_T*Ph0105*h_3 - P_T*Ph0405*h_3 - P_T*Ph0605*h_3 - P_T*Ph0705*h_3 + Ph0505*h2 - Ph0605*h3
+d/dt(Ph0705) = -M_P*Ph0105*h4 + M_P*Ph0405*h4 + M_P*Ph0605*h4 + M_P*Ph0705*h4 + Mp_KK*Ph0505*h4 + Mp_KK*Ph0605*h4 + Mp_KK*Ph0705*h4 + Mp_KK*Ph0805*h4 - Mp_P*Ph0105*h4 + Mp_P*Ph0405*h4 + Mp_P*Ph0505*h4 + 2*Mp_P*Ph0605*h4 + 2*Mp_P*Ph0705*h4 + Mp_P*Ph0805*h4 - Mp_P_star*Ph0105*h4 + Mp_P_star*Ph0405*h4 + Mp_P_star*Ph0505*h4 + 2*Mp_P_star*Ph0605*h4 + 2*Mp_P_star*Ph0705*h4 + Mp_P_star*Ph0805*h4 - Mpp_P*Ph0105*h4 + Mpp_P*Ph0405*h4 + Mpp_P*Ph0605*h4 + Mpp_P*Ph0705*h4 - Mpt*Ph0505*h4 - Mpt*Ph0605*h4 - Mpt*Ph0705*h4 - Mpt*Ph0805*h4 + P_T*Ph0105*h4 - P_T*Ph0405*h4 - P_T*Ph0605*h4 - P_T*Ph0705*h4 - Ph0705*h5 - Ph0705*h_4
+d/dt(Ph0805) = M_KK*Ph0505*h_6 + M_KK*Ph0605*h_6 + M_KK*Ph0705*h_6 + M_KK*Ph0805*h_6 + M_P*Ph0105*h_6 + M_P*Ph0205*h_6 + M_P*Ph0305*h_6 + M_P*Ph0505*h_6 + M_P*Ph0605*h_6 + M_P*Ph0705*h_6 + 2*M_P*Ph0805*h_6 - M_T*Ph0505*h_6 - M_T*Ph0605*h_6 - M_T*Ph0705*h_6 - M_T*Ph0805*h_6 + Mp_P*Ph0105*h_6 + Mp_P*Ph0205*h_6 + Mp_P*Ph0305*h_6 + Mp_P*Ph0805*h_6 + Mp_P_star*Ph0105*h_6 + Mp_P_star*Ph0205*h_6 + Mp_P_star*Ph0305*h_6 + Mp_P_star*Ph0805*h_6 + Mpp_P*Ph0105*h_6 + Mpp_P*Ph0205*h_6 + Mpp_P*Ph0305*h_6 + Mpp_P*Ph0805*h_6 + Mppt*Ph0505*h_6 + Mppt*Ph0605*h_6 + Mppt*Ph0705*h_6 + Mppt*Ph0805*h_6 + Mpt*Ph0505*h_6 + Mpt*Ph0605*h_6 + Mpt*Ph0705*h_6 + Mpt*Ph0805*h_6 - P_T*Ph0105*h_6 - P_T*Ph0205*h_6 - P_T*Ph0305*h_6 - P_T*Ph0805*h_6 + Ph0705*h5 - Ph0805*h6
+
+d/dt(Ph0106) = Ph0306*k2 - Ph0406*k4 + Ph0506*h2 - Ph0706*h5
+d/dt(Ph0206) = Ph0406*k4 - Ph0506*h2
+d/dt(Ph0306) = -KK_T*Ph0106*k1 - KK_T*Ph0206*k1 - KK_T*Ph0306*k1 - KK_T*Ph0806*k1 + M_KK*Ph0106*k1 + M_KK*Ph0206*k1 + 2*M_KK*Ph0306*k1 + M_KK*Ph0406*k1 + M_KK*Ph0806*k1 + M_P*Ph0306*k1 + M_P*Ph0406*k1 - M_T*Ph0306*k1 - M_T*Ph0406*k1 + Mp_KK*Ph0106*k1 + Mp_KK*Ph0206*k1 + Mp_KK*Ph0306*k1 + Mp_KK*Ph0806*k1 + Mppt*Ph0306*k1 + Mppt*Ph0406*k1 + Mpt*Ph0306*k1 + Mpt*Ph0406*k1 - Ph0306*k2 - Ph0306*k_1
+d/dt(Ph0406) = KK_T*Ph0106*k3 - KK_T*Ph0406*k3 - KK_T*Ph0606*k3 - KK_T*Ph0706*k3 - M_KK*Ph0106*k3 + M_KK*Ph0406*k3 + M_KK*Ph0606*k3 + M_KK*Ph0706*k3 - Mp_KK*Ph0106*k3 + Mp_KK*Ph0306*k3 + 2*Mp_KK*Ph0406*k3 + Mp_KK*Ph0606*k3 + Mp_KK*Ph0706*k3 + Mp_P*Ph0306*k3 + Mp_P*Ph0406*k3 + Mp_P_star*Ph0306*k3 + Mp_P_star*Ph0406*k3 - Mpt*Ph0306*k3 - Mpt*Ph0406*k3 - Ph0406*k4 - Ph0406*k_3
+d/dt(Ph0506) = -M_P*Ph0206*h1 + M_P*Ph0506*h1 - Mp_P*Ph0206*h1 + Mp_P*Ph0506*h1 - Mp_P_star*Ph0206*h1 + Mp_P_star*Ph0506*h1 - Mpp_P*Ph0206*h1 + 2*Mpp_P*Ph0506*h1 + Mpp_P*Ph0606*h1 + Mpp_P*Ph0706*h1 + Mpp_P*Ph0806*h1 - Mppt*Ph0506*h1 - Mppt*Ph0606*h1 - Mppt*Ph0706*h1 - Mppt*Ph0806*h1 + P_T*Ph0206*h1 - P_T*Ph0506*h1 - Ph0506*h2 - Ph0506*h_1
+d/dt(Ph0606) = -M_P*Ph0106*h_3 + M_P*Ph0406*h_3 + M_P*Ph0606*h_3 + M_P*Ph0706*h_3 + Mp_KK*Ph0506*h_3 + Mp_KK*Ph0606*h_3 + Mp_KK*Ph0706*h_3 + Mp_KK*Ph0806*h_3 - Mp_P*Ph0106*h_3 + Mp_P*Ph0406*h_3 + Mp_P*Ph0506*h_3 + 2*Mp_P*Ph0606*h_3 + 2*Mp_P*Ph0706*h_3 + Mp_P*Ph0806*h_3 - Mp_P_star*Ph0106*h_3 + Mp_P_star*Ph0406*h_3 + Mp_P_star*Ph0506*h_3 + 2*Mp_P_star*Ph0606*h_3 + 2*Mp_P_star*Ph0706*h_3 + Mp_P_star*Ph0806*h_3 - Mpp_P*Ph0106*h_3 + Mpp_P*Ph0406*h_3 + Mpp_P*Ph0606*h_3 + Mpp_P*Ph0706*h_3 - Mpt*Ph0506*h_3 - Mpt*Ph0606*h_3 - Mpt*Ph0706*h_3 - Mpt*Ph0806*h_3 + P_T*Ph0106*h_3 - P_T*Ph0406*h_3 - P_T*Ph0606*h_3 - P_T*Ph0706*h_3 + Ph0506*h2 - Ph0606*h3
+d/dt(Ph0706) = -M_P*Ph0106*h4 + M_P*Ph0406*h4 + M_P*Ph0606*h4 + M_P*Ph0706*h4 + Mp_KK*Ph0506*h4 + Mp_KK*Ph0606*h4 + Mp_KK*Ph0706*h4 + Mp_KK*Ph0806*h4 - Mp_P*Ph0106*h4 + Mp_P*Ph0406*h4 + Mp_P*Ph0506*h4 + 2*Mp_P*Ph0606*h4 + 2*Mp_P*Ph0706*h4 + Mp_P*Ph0806*h4 - Mp_P_star*Ph0106*h4 + Mp_P_star*Ph0406*h4 + Mp_P_star*Ph0506*h4 + 2*Mp_P_star*Ph0606*h4 + 2*Mp_P_star*Ph0706*h4 + Mp_P_star*Ph0806*h4 - Mpp_P*Ph0106*h4 + Mpp_P*Ph0406*h4 + Mpp_P*Ph0606*h4 + Mpp_P*Ph0706*h4 - Mpt*Ph0506*h4 - Mpt*Ph0606*h4 - Mpt*Ph0706*h4 - Mpt*Ph0806*h4 + P_T*Ph0106*h4 - P_T*Ph0406*h4 - P_T*Ph0606*h4 - P_T*Ph0706*h4 - Ph0706*h5 - Ph0706*h_4
+d/dt(Ph0806) = M_KK*Ph0506*h_6 + M_KK*Ph0606*h_6 + M_KK*Ph0706*h_6 + M_KK*Ph0806*h_6 + M_P*Ph0106*h_6 + M_P*Ph0206*h_6 + M_P*Ph0306*h_6 + M_P*Ph0506*h_6 + M_P*Ph0606*h_6 + M_P*Ph0706*h_6 + 2*M_P*Ph0806*h_6 - M_T*Ph0506*h_6 - M_T*Ph0606*h_6 - M_T*Ph0706*h_6 - M_T*Ph0806*h_6 + Mp_P*Ph0106*h_6 + Mp_P*Ph0206*h_6 + Mp_P*Ph0306*h_6 + Mp_P*Ph0806*h_6 + Mp_P_star*Ph0106*h_6 + Mp_P_star*Ph0206*h_6 + Mp_P_star*Ph0306*h_6 + Mp_P_star*Ph0806*h_6 + Mpp_P*Ph0106*h_6 + Mpp_P*Ph0206*h_6 + Mpp_P*Ph0306*h_6 + Mpp_P*Ph0806*h_6 + Mppt*Ph0506*h_6 + Mppt*Ph0606*h_6 + Mppt*Ph0706*h_6 + Mppt*Ph0806*h_6 + Mpt*Ph0506*h_6 + Mpt*Ph0606*h_6 + Mpt*Ph0706*h_6 + Mpt*Ph0806*h_6 - P_T*Ph0106*h_6 - P_T*Ph0206*h_6 - P_T*Ph0306*h_6 - P_T*Ph0806*h_6 + Ph0706*h5 - Ph0806*h6
+
+d/dt(Ph0107) = Ph0307*k2 - Ph0407*k4 + Ph0507*h2 - Ph0707*h5
+d/dt(Ph0207) = Ph0407*k4 - Ph0507*h2
+d/dt(Ph0307) = -KK_T*Ph0107*k1 - KK_T*Ph0207*k1 - KK_T*Ph0307*k1 - KK_T*Ph0807*k1 + M_KK*Ph0107*k1 + M_KK*Ph0207*k1 + 2*M_KK*Ph0307*k1 + M_KK*Ph0407*k1 + M_KK*Ph0807*k1 + M_P*Ph0307*k1 + M_P*Ph0407*k1 - M_T*Ph0307*k1 - M_T*Ph0407*k1 + Mp_KK*Ph0107*k1 + Mp_KK*Ph0207*k1 + Mp_KK*Ph0307*k1 + Mp_KK*Ph0807*k1 + Mppt*Ph0307*k1 + Mppt*Ph0407*k1 + Mpt*Ph0307*k1 + Mpt*Ph0407*k1 - Ph0307*k2 - Ph0307*k_1
+d/dt(Ph0407) = KK_T*Ph0107*k3 - KK_T*Ph0407*k3 - KK_T*Ph0607*k3 - KK_T*Ph0707*k3 - M_KK*Ph0107*k3 + M_KK*Ph0407*k3 + M_KK*Ph0607*k3 + M_KK*Ph0707*k3 - Mp_KK*Ph0107*k3 + Mp_KK*Ph0307*k3 + 2*Mp_KK*Ph0407*k3 + Mp_KK*Ph0607*k3 + Mp_KK*Ph0707*k3 + Mp_P*Ph0307*k3 + Mp_P*Ph0407*k3 + Mp_P_star*Ph0307*k3 + Mp_P_star*Ph0407*k3 - Mpt*Ph0307*k3 - Mpt*Ph0407*k3 - Ph0407*k4 - Ph0407*k_3
+d/dt(Ph0507) = -M_P*Ph0207*h1 + M_P*Ph0507*h1 - Mp_P*Ph0207*h1 + Mp_P*Ph0507*h1 - Mp_P_star*Ph0207*h1 + Mp_P_star*Ph0507*h1 - Mpp_P*Ph0207*h1 + 2*Mpp_P*Ph0507*h1 + Mpp_P*Ph0607*h1 + Mpp_P*Ph0707*h1 + Mpp_P*Ph0807*h1 - Mppt*Ph0507*h1 - Mppt*Ph0607*h1 - Mppt*Ph0707*h1 - Mppt*Ph0807*h1 + P_T*Ph0207*h1 - P_T*Ph0507*h1 - Ph0507*h2 - Ph0507*h_1
+d/dt(Ph0607) = -M_P*Ph0107*h_3 + M_P*Ph0407*h_3 + M_P*Ph0607*h_3 + M_P*Ph0707*h_3 + Mp_KK*Ph0507*h_3 + Mp_KK*Ph0607*h_3 + Mp_KK*Ph0707*h_3 + Mp_KK*Ph0807*h_3 - Mp_P*Ph0107*h_3 + Mp_P*Ph0407*h_3 + Mp_P*Ph0507*h_3 + 2*Mp_P*Ph0607*h_3 + 2*Mp_P*Ph0707*h_3 + Mp_P*Ph0807*h_3 - Mp_P_star*Ph0107*h_3 + Mp_P_star*Ph0407*h_3 + Mp_P_star*Ph0507*h_3 + 2*Mp_P_star*Ph0607*h_3 + 2*Mp_P_star*Ph0707*h_3 + Mp_P_star*Ph0807*h_3 - Mpp_P*Ph0107*h_3 + Mpp_P*Ph0407*h_3 + Mpp_P*Ph0607*h_3 + Mpp_P*Ph0707*h_3 - Mpt*Ph0507*h_3 - Mpt*Ph0607*h_3 - Mpt*Ph0707*h_3 - Mpt*Ph0807*h_3 + P_T*Ph0107*h_3 - P_T*Ph0407*h_3 - P_T*Ph0607*h_3 - P_T*Ph0707*h_3 + Ph0507*h2 - Ph0607*h3
+d/dt(Ph0707) = -M_P*Ph0107*h4 + M_P*Ph0407*h4 + M_P*Ph0607*h4 + M_P*Ph0707*h4 + Mp_KK*Ph0507*h4 + Mp_KK*Ph0607*h4 + Mp_KK*Ph0707*h4 + Mp_KK*Ph0807*h4 - Mp_P*Ph0107*h4 + Mp_P*Ph0407*h4 + Mp_P*Ph0507*h4 + 2*Mp_P*Ph0607*h4 + 2*Mp_P*Ph0707*h4 + Mp_P*Ph0807*h4 - Mp_P_star*Ph0107*h4 + Mp_P_star*Ph0407*h4 + Mp_P_star*Ph0507*h4 + 2*Mp_P_star*Ph0607*h4 + 2*Mp_P_star*Ph0707*h4 + Mp_P_star*Ph0807*h4 - Mpp_P*Ph0107*h4 + Mpp_P*Ph0407*h4 + Mpp_P*Ph0607*h4 + Mpp_P*Ph0707*h4 - Mpt*Ph0507*h4 - Mpt*Ph0607*h4 - Mpt*Ph0707*h4 - Mpt*Ph0807*h4 + P_T*Ph0107*h4 - P_T*Ph0407*h4 - P_T*Ph0607*h4 - P_T*Ph0707*h4 - Ph0707*h5 - Ph0707*h_4
+d/dt(Ph0807) = M_KK*Ph0507*h_6 + M_KK*Ph0607*h_6 + M_KK*Ph0707*h_6 + M_KK*Ph0807*h_6 + M_P*Ph0107*h_6 + M_P*Ph0207*h_6 + M_P*Ph0307*h_6 + M_P*Ph0507*h_6 + M_P*Ph0607*h_6 + M_P*Ph0707*h_6 + 2*M_P*Ph0807*h_6 - M_T*Ph0507*h_6 - M_T*Ph0607*h_6 - M_T*Ph0707*h_6 - M_T*Ph0807*h_6 + Mp_P*Ph0107*h_6 + Mp_P*Ph0207*h_6 + Mp_P*Ph0307*h_6 + Mp_P*Ph0807*h_6 + Mp_P_star*Ph0107*h_6 + Mp_P_star*Ph0207*h_6 + Mp_P_star*Ph0307*h_6 + Mp_P_star*Ph0807*h_6 + Mpp_P*Ph0107*h_6 + Mpp_P*Ph0207*h_6 + Mpp_P*Ph0307*h_6 + Mpp_P*Ph0807*h_6 + Mppt*Ph0507*h_6 + Mppt*Ph0607*h_6 + Mppt*Ph0707*h_6 + Mppt*Ph0807*h_6 + Mpt*Ph0507*h_6 + Mpt*Ph0607*h_6 + Mpt*Ph0707*h_6 + Mpt*Ph0807*h_6 - P_T*Ph0107*h_6 - P_T*Ph0207*h_6 - P_T*Ph0307*h_6 - P_T*Ph0807*h_6 + Ph0707*h5 - Ph0807*h6
+
+d/dt(Ph0108) = Ph0308*k2 - Ph0408*k4 + Ph0508*h2 - Ph0708*h5
+d/dt(Ph0208) = Ph0408*k4 - Ph0508*h2
+d/dt(Ph0308) = -KK_T*Ph0108*k1 - KK_T*Ph0208*k1 - KK_T*Ph0308*k1 - KK_T*Ph0808*k1 + M_KK*Ph0108*k1 + M_KK*Ph0208*k1 + 2*M_KK*Ph0308*k1 + M_KK*Ph0408*k1 + M_KK*Ph0808*k1 + M_P*Ph0308*k1 + M_P*Ph0408*k1 - M_T*Ph0308*k1 - M_T*Ph0408*k1 + Mp_KK*Ph0108*k1 + Mp_KK*Ph0208*k1 + Mp_KK*Ph0308*k1 + Mp_KK*Ph0808*k1 + Mppt*Ph0308*k1 + Mppt*Ph0408*k1 + Mpt*Ph0308*k1 + Mpt*Ph0408*k1 - Ph0308*k2 - Ph0308*k_1
+d/dt(Ph0408) = KK_T*Ph0108*k3 - KK_T*Ph0408*k3 - KK_T*Ph0608*k3 - KK_T*Ph0708*k3 - M_KK*Ph0108*k3 + M_KK*Ph0408*k3 + M_KK*Ph0608*k3 + M_KK*Ph0708*k3 - Mp_KK*Ph0108*k3 + Mp_KK*Ph0308*k3 + 2*Mp_KK*Ph0408*k3 + Mp_KK*Ph0608*k3 + Mp_KK*Ph0708*k3 + Mp_P*Ph0308*k3 + Mp_P*Ph0408*k3 + Mp_P_star*Ph0308*k3 + Mp_P_star*Ph0408*k3 - Mpt*Ph0308*k3 - Mpt*Ph0408*k3 - Ph0408*k4 - Ph0408*k_3
+d/dt(Ph0508) = -M_P*Ph0208*h1 + M_P*Ph0508*h1 - Mp_P*Ph0208*h1 + Mp_P*Ph0508*h1 - Mp_P_star*Ph0208*h1 + Mp_P_star*Ph0508*h1 - Mpp_P*Ph0208*h1 + 2*Mpp_P*Ph0508*h1 + Mpp_P*Ph0608*h1 + Mpp_P*Ph0708*h1 + Mpp_P*Ph0808*h1 - Mppt*Ph0508*h1 - Mppt*Ph0608*h1 - Mppt*Ph0708*h1 - Mppt*Ph0808*h1 + P_T*Ph0208*h1 - P_T*Ph0508*h1 - Ph0508*h2 - Ph0508*h_1
+d/dt(Ph0608) = -M_P*Ph0108*h_3 + M_P*Ph0408*h_3 + M_P*Ph0608*h_3 + M_P*Ph0708*h_3 + Mp_KK*Ph0508*h_3 + Mp_KK*Ph0608*h_3 + Mp_KK*Ph0708*h_3 + Mp_KK*Ph0808*h_3 - Mp_P*Ph0108*h_3 + Mp_P*Ph0408*h_3 + Mp_P*Ph0508*h_3 + 2*Mp_P*Ph0608*h_3 + 2*Mp_P*Ph0708*h_3 + Mp_P*Ph0808*h_3 - Mp_P_star*Ph0108*h_3 + Mp_P_star*Ph0408*h_3 + Mp_P_star*Ph0508*h_3 + 2*Mp_P_star*Ph0608*h_3 + 2*Mp_P_star*Ph0708*h_3 + Mp_P_star*Ph0808*h_3 - Mpp_P*Ph0108*h_3 + Mpp_P*Ph0408*h_3 + Mpp_P*Ph0608*h_3 + Mpp_P*Ph0708*h_3 - Mpt*Ph0508*h_3 - Mpt*Ph0608*h_3 - Mpt*Ph0708*h_3 - Mpt*Ph0808*h_3 + P_T*Ph0108*h_3 - P_T*Ph0408*h_3 - P_T*Ph0608*h_3 - P_T*Ph0708*h_3 + Ph0508*h2 - Ph0608*h3
+d/dt(Ph0708) = -M_P*Ph0108*h4 + M_P*Ph0408*h4 + M_P*Ph0608*h4 + M_P*Ph0708*h4 + Mp_KK*Ph0508*h4 + Mp_KK*Ph0608*h4 + Mp_KK*Ph0708*h4 + Mp_KK*Ph0808*h4 - Mp_P*Ph0108*h4 + Mp_P*Ph0408*h4 + Mp_P*Ph0508*h4 + 2*Mp_P*Ph0608*h4 + 2*Mp_P*Ph0708*h4 + Mp_P*Ph0808*h4 - Mp_P_star*Ph0108*h4 + Mp_P_star*Ph0408*h4 + Mp_P_star*Ph0508*h4 + 2*Mp_P_star*Ph0608*h4 + 2*Mp_P_star*Ph0708*h4 + Mp_P_star*Ph0808*h4 - Mpp_P*Ph0108*h4 + Mpp_P*Ph0408*h4 + Mpp_P*Ph0608*h4 + Mpp_P*Ph0708*h4 - Mpt*Ph0508*h4 - Mpt*Ph0608*h4 - Mpt*Ph0708*h4 - Mpt*Ph0808*h4 + P_T*Ph0108*h4 - P_T*Ph0408*h4 - P_T*Ph0608*h4 - P_T*Ph0708*h4 - Ph0708*h5 - Ph0708*h_4
+d/dt(Ph0808) = M_KK*Ph0508*h_6 + M_KK*Ph0608*h_6 + M_KK*Ph0708*h_6 + M_KK*Ph0808*h_6 + M_P*Ph0108*h_6 + M_P*Ph0208*h_6 + M_P*Ph0308*h_6 + M_P*Ph0508*h_6 + M_P*Ph0608*h_6 + M_P*Ph0708*h_6 + 2*M_P*Ph0808*h_6 - M_T*Ph0508*h_6 - M_T*Ph0608*h_6 - M_T*Ph0708*h_6 - M_T*Ph0808*h_6 + Mp_P*Ph0108*h_6 + Mp_P*Ph0208*h_6 + Mp_P*Ph0308*h_6 + Mp_P*Ph0808*h_6 + Mp_P_star*Ph0108*h_6 + Mp_P_star*Ph0208*h_6 + Mp_P_star*Ph0308*h_6 + Mp_P_star*Ph0808*h_6 + Mpp_P*Ph0108*h_6 + Mpp_P*Ph0208*h_6 + Mpp_P*Ph0308*h_6 + Mpp_P*Ph0808*h_6 + Mppt*Ph0508*h_6 + Mppt*Ph0608*h_6 + Mppt*Ph0708*h_6 + Mppt*Ph0808*h_6 + Mpt*Ph0508*h_6 + Mpt*Ph0608*h_6 + Mpt*Ph0708*h_6 + Mpt*Ph0808*h_6 - P_T*Ph0108*h_6 - P_T*Ph0208*h_6 - P_T*Ph0308*h_6 - P_T*Ph0808*h_6 + Ph0708*h5 - Ph0808*h6
+
+Mpt(0) = 0
+Mppt(0) = 0
+M_KK(0) = 0
+Mp_KK(0) = 0
+Mpp_P(0) = 0
+Mp_P(0) = 0
+Mp_P_star(0) = 0
+M_P(0) = 0
+
+Ph0101(0) = 1
+Ph0201(0) = 0
+Ph0301(0) = 0
+Ph0401(0) = 0
+Ph0501(0) = 0
+Ph0601(0) = 0
+Ph0701(0) = 0
+Ph0801(0) = 0
+
+Ph0102(0) = 0
+Ph0202(0) = 1
+Ph0302(0) = 0
+Ph0402(0) = 0
+Ph0502(0) = 0
+Ph0602(0) = 0
+Ph0702(0) = 0
+Ph0802(0) = 0
+
+Ph0103(0) = 0
+Ph0203(0) = 0
+Ph0303(0) = 1
+Ph0403(0) = 0
+Ph0503(0) = 0
+Ph0603(0) = 0
+Ph0703(0) = 0
+Ph0803(0) = 0
+
+Ph0104(0) = 0
+Ph0204(0) = 0
+Ph0304(0) = 0
+Ph0404(0) = 1
+Ph0504(0) = 0
+Ph0604(0) = 0
+Ph0704(0) = 0
+Ph0804(0) = 0
+
+Ph0105(0) = 0
+Ph0205(0) = 0
+Ph0305(0) = 0
+Ph0405(0) = 0
+Ph0505(0) = 1
+Ph0605(0) = 0
+Ph0705(0) = 0
+Ph0805(0) = 0
+
+Ph0106(0) = 0
+Ph0206(0) = 0
+Ph0306(0) = 0
+Ph0406(0) = 0
+Ph0506(0) = 0
+Ph0606(0) = 1
+Ph0706(0) = 0
+Ph0806(0) = 0
+
+Ph0107(0) = 0
+Ph0207(0) = 0
+Ph0307(0) = 0
+Ph0407(0) = 0
+Ph0507(0) = 0
+Ph0607(0) = 0
+Ph0707(0) = 1
+Ph0807(0) = 0
+
+Ph0108(0) = 0
+Ph0208(0) = 0
+Ph0308(0) = 0
+Ph0408(0) = 0
+Ph0508(0) = 0
+Ph0608(0) = 0
+Ph0708(0) = 0
+Ph0808(0) = 1
+
+********** MODEL PARAMETERS
+k1  = 0.02
+k_1 = 1
+k2  = 0.01
+k3  = 0.032
+k_3 = 1
+k4  = 15
+h1  = 0.045
+h_1 = 1
+h2  = 0.092
+h3  = 1
+h_3 = 0.01
+h4  = 0.01
+h_4 = 1
+h5  = 0.5
+h6  = 0.086
+h_6 = 0.0011
+M_T = 150
+KK_T= 1
+P_T = 2
+
+********** MODEL VARIABLES
+
+
+********** MODEL REACTIONS
+
+
+********** MODEL FUNCTIONS
+
+
+********** MODEL EVENTS
+
+
+********** MODEL MATLAB FUNCTIONS

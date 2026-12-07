@@ -1,0 +1,80 @@
+********** MODEL NAME
+ERK_MAPK_conserved
+
+********** MODEL NOTES
+Markevich et al. (2004) MAPK double phosphorylation/dephosphorylation with
+MAPKK (KK, kinase) and MKP3 (P, phosphatase); microscopic (mass-action) model
+with BioModels parameter values (BIOMD0000000026). Units: nM, s.
+Conservation-reduced form: the free species M, KK anpcvd P are eliminated through
+the conserved totals M_T, KK_T and P_T (fixed parameters), and the free
+phosphorylated species through the measured totals:
+  Mpt  = Mp + Mp_KK + Mp_P + Mp_P_star   (y1, total single-phosphorylated MAPK)
+  Mppt = Mpp + Mpp_P                     (y2, total double-phosphorylated MAPK)
+so that
+  KK  = KK_T - M_KK - Mp_KK
+  P   = P_T - Mpp_P - Mp_P - Mp_P_star - M_P
+  M   = M_T - Mpt - Mppt - M_KK - M_P
+  Mp  = Mpt - Mp_KK - Mp_P - Mp_P_star
+  Mpp = Mppt - Mpp_P
+Reactions (inlined below; EGM does not support MODEL VARIABLES/REACTIONS):
+  v1 = k1*M*KK - k_1*M_KK      v2 = k2*M_KK
+  v3 = k3*Mp*KK - k_3*Mp_KK    v4 = k4*Mp_KK
+  v5 = h1*Mpp*P - h_1*Mpp_P    v6 = h2*Mpp_P
+  v7 = h3*Mp_P - h_3*Mp*P      v8 = h4*Mp*P - h_4*Mp_P_star
+  v9 = h5*Mp_P_star            v10 = h6*M_P - h_6*M*P
+The totals must be fixed (FixedParameters) to keep the RHS linear in the
+estimated parameters.
+
+********** MODEL STATES
+d/dt(Mpt) = (k2*M_KK) - (k4*Mp_KK) + (h2*Mpp_P) - (h5*Mp_P_star)
+d/dt(Mppt) = (k4*Mp_KK) - (h2*Mpp_P)
+d/dt(M_KK) = (k1*(M_T-Mpt-Mppt-M_KK-M_P)*(KK_T-M_KK-Mp_KK) - k_1*M_KK) - (k2*M_KK)
+d/dt(Mp_KK) = (k3*(Mpt-Mp_KK-Mp_P-Mp_P_star)*(KK_T-M_KK-Mp_KK) - k_3*Mp_KK) - (k4*Mp_KK)
+d/dt(Mpp_P) = (h1*(Mppt-Mpp_P)*(P_T-Mpp_P-Mp_P-Mp_P_star-M_P) - h_1*Mpp_P) - (h2*Mpp_P)
+d/dt(Mp_P) = (h2*Mpp_P) - (h3*Mp_P - h_3*(Mpt-Mp_KK-Mp_P-Mp_P_star)*(P_T-Mpp_P-Mp_P-Mp_P_star-M_P))
+d/dt(Mp_P_star) = (h4*(Mpt-Mp_KK-Mp_P-Mp_P_star)*(P_T-Mpp_P-Mp_P-Mp_P_star-M_P) - h_4*Mp_P_star) - (h5*Mp_P_star)
+d/dt(M_P) = (h5*Mp_P_star) - (h6*M_P - h_6*(M_T-Mpt-Mppt-M_KK-M_P)*(P_T-Mpp_P-Mp_P-Mp_P_star-M_P))
+
+Mpt(0) = 0
+Mppt(0) = 0
+M_KK(0) = 0
+Mp_KK(0) = 0
+Mpp_P(0) = 0
+Mp_P(0) = 0
+Mp_P_star(0) = 0
+M_P(0) = 0
+
+********** MODEL PARAMETERS
+k1  = 0.02
+k_1 = 1
+k2  = 0.01
+k3  = 0.032
+k_3 = 1
+k4  = 15
+h1  = 0.045
+h_1 = 1
+h2  = 0.092
+h3  = 1
+h_3 = 0.01
+h4  = 0.01
+h_4 = 1
+h5  = 0.5
+h6  = 0.086
+h_6 = 0.0011
+M_T = 150
+KK_T= 1
+P_T = 2
+
+********** MODEL VARIABLES
+
+
+********** MODEL REACTIONS
+
+
+********** MODEL FUNCTIONS
+
+
+********** MODEL EVENTS
+
+
+********** MODEL MATLAB FUNCTIONS

@@ -42,7 +42,7 @@ classdef PC < handle                                                    % Parame
 %positive orthant invariant, so it is inactive at the solution and the
 %Gauss-Newton Hessian is well defined there.
 %
-%See also EGM, GP, TM, MAGI.
+%See also EGM, GP, TM.
 
     properties (SetAccess = private)
         data                                                                % data aggregate struct

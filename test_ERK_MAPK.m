@@ -33,13 +33,13 @@ load('system_ERK_MAPK.mat')
                                                                             % setup generator
 generator = Generator(system, N=1, t=0:250:5000, error_std=.05, D_mult=eps, observed=["Mpt" "Mppt"]);
 
-nseeds = 200;                                                              % number of repetitions
+nseeds = 5;                                                              % number of repetitions
 [estimates_EGM, estimates_TM, beta0_EGM] = deal(zeros(nseeds, system.P));   % allocate parameter estimates, ICs,
 [ICs_EGM, ICs_TM] = deal(zeros(nseeds, system.K));                          % computation times, and model fits
 [times_EGM, times_TM] = deal(zeros(nseeds, 2));
 [fits_EGM, fits_TM] = deal(zeros(nseeds, 1));
 
-error_sds = .25;
+error_sds = [.25 .5 1];                                                     % initialization variabilities
 
 for error_idx = 1:length(error_sds)
     for seed = 1:nseeds
@@ -55,7 +55,7 @@ for error_idx = 1:length(error_sds)
 
 
                                                                                 % setup estimator
-        estimator = EGM(system, data, Knots=500:500:4500, InitialConditions=x0_init);
+        estimator = EGM(system, data, Knots=500:500:4500, InitialConditions=x0_init, MaxIterationsGM=100);
 
 %   best to worst: 3 2 4 1
 % 1: up/down  2: up--/down- 3: down- 4: down-
@@ -99,35 +99,17 @@ for error_idx = 1:length(error_sds)
             fits_TM(seed, error_idx) = 99;
             ICs_TM(seed, :, error_idx) = 99*ones(size(system.x0'));
         end
-    
-        % try
-        %     disp('GP')
-        %     out3 = estimator.estimate_GP(beta_init, [10 20 30 .9 .9 .9 .2 .2 .2]);  % estimate using TM
-        % 
-        %     estimates_GP(seed, :, error_idx) = out3.beta;
-        %     ICs_GP(seed, :, error_idx) = out3.init;
-        %     times_GP(seed, :, error_idx) = out3.time;
-        %     discrepancies_GP = (data.traces - out3.fitted(:, data.observed));
-        %     fits_GP(seed, error_idx) = mean(discrepancies_TM.^2 ./ ...
-        %                                         ground_truth.original(:, data.observed), 'all');
-        % catch ME
-        %     % disp(ME)                                                        % catch any errors, record failure
-        %     estimates_GP(seed, :, error_idx) = 99*ones(size(system.k0'));
-        %     times_GP(seed, :, error_idx) = [99 99];
-        %     fits_GP(seed, error_idx) = 99;
-        %     ICs_GP(seed, :, error_idx) = 99*ones(size(system.x0'));
-        % end
     end
 end
 
-save('simulation/test_ERK_MAPK_2.mat')                                        % store results
+save('simulation/test_ERK_MAPK_levels.mat')                                        % store results
 
 
 %%
 close all
 
-for rep = 1:nseeds, accuracies_EGM(rep) = eucl_rel(system.k0', estimates_EGM(rep, :)); end
-for rep = 1:nseeds, accuracies_TM(rep) = eucl_rel(system.k0', estimates_TM(rep, :)); end
+for rep = 1:nseeds, accuracies_EGM(rep) = eucl_rel(system.k0', estimates_EGM(rep, :, 1)); end
+for rep = 1:nseeds, accuracies_TM(rep) = eucl_rel(system.k0', estimates_TM(rep, :, 1)); end
 summary_EGM = quantile(accuracies_EGM, [.05 .5 .95])
 summary_TM = quantile(accuracies_TM, [.05 .5 .95])
 
@@ -137,10 +119,10 @@ for i = 1:4
     for j = 1:4
         p = subplot(4, 4, (i-1)*4 + j);
         if i ~= j
-            scatter(beta0_EGM(:, i), beta0_EGM(:, j), [], accuracies_EGM); % Color by 'colorValues'
+            scatter(beta0_EGM(:, i, 1), beta0_EGM(:, j, 1), [], accuracies_EGM); % Color by 'colorValues'
         else
             p.Title.String = system.parameters_variable(i);
-            histogram(beta0_EGM(:, i))
+            histogram(beta0_EGM(:, i, 1))
         end
     end
 end
@@ -151,10 +133,10 @@ for i = 1:4
     for j = 1:4
         p = subplot(4, 4, (i-1)*4 + j);
         if i ~= j
-            scatter(beta0_EGM(:, i), beta0_EGM(:, j), [], min(3, fits_EGM)); % Color by 'colorValues'
+            scatter(beta0_EGM(:, i, 1), beta0_EGM(:, j, 1), [], min(3, fits_EGM(:, 1))); % Color by 'colorValues'
         else
             p.Title.String = system.parameters_variable(i);
-            histogram(beta0_EGM(:, i))
+            histogram(beta0_EGM(:, i, 1))
         end
     end
 end
@@ -165,10 +147,10 @@ for i = 1:4
     for j = 1:4
         p = subplot(4, 4, (i-1)*4 + j);
         if i ~= j
-            scatter(estimates_EGM(:, i), estimates_EGM(:, j), [], min(3, fits_EGM)); % Color by 'colorValues'
+            scatter(estimates_EGM(:, i, 1), estimates_EGM(:, j, 1), [], min(3, fits_EGM(:, 1))); % Color by 'colorValues'
         else
             p.Title.String = system.parameters_variable(i);
-            histogram(estimates_EGM(:, i))
+            histogram(estimates_EGM(:, i, 1))
         end
     end
 end

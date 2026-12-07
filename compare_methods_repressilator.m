@@ -12,10 +12,10 @@ generator = Generator(system, N=1, t=0:5:100, error_std=.05, D_mult=eps, observe
 nseeds = 100;                                                               % number of repetitions
 % error_sds = [.1 .2 .3];                                                     % parameter initialization variabilities
 error_sds = [.25 .5 1];
-[estimates_PC, estimates_MAGI, estimates_GP] = deal(zeros(nseeds, system.P));% allocate parameter estimates, ICs,
-[ICs_PC, ICs_MAGI, ICs_GP] = deal(zeros(nseeds, system.K));                  % computation times, and model fits
-[times_PC, times_MAGI, times_GP] = deal(zeros(nseeds, 2));
-[fits_PC, fits_MAGI, fits_GP] = deal(zeros(nseeds, 1));
+[estimates_PC, estimates_GP] = deal(zeros(nseeds, system.P));               % allocate parameter estimates, ICs,
+[ICs_PC, ICs_GP] = deal(zeros(nseeds, system.K));                           % computation times, and model fits
+[times_PC, times_GP] = deal(zeros(nseeds, 2));
+[fits_PC, fits_GP] = deal(zeros(nseeds, 1));
 
 for error_idx = 1:length(error_sds)
     for seed = 1:nseeds
@@ -44,24 +44,6 @@ for error_idx = 1:length(error_sds)
             times_PC(seed, :, error_idx) = [99 99];
             fits_PC(seed, error_idx) = 99;
             ICs_PC(seed, :, error_idx) = 99*ones(size(system.x0'));
-        end
-
-        try
-            disp('MAGI')
-            out2 = estimator.estimate_MAGI(beta_init, [10 20 30 .9 .9 .9 .2 .2 .2]);  % estimate using MAGI
-
-            estimates_MAGI(seed, :, error_idx) = out2.beta;
-            ICs_MAGI(seed, :, error_idx) = out2.init;
-            times_MAGI(seed, :, error_idx) = out2.time;
-            discrepancies_MAGI = (data.traces - out2.fitted(:, data.observed));
-            fits_MAGI(seed, error_idx) = mean(discrepancies_MAGI.^2 ./ ...
-                                                ground_truth.original(:, data.observed), 'all');
-        catch ME
-            % disp(ME)                                                        % catch any errors, record failure
-            estimates_MAGI(seed, :, error_idx) = 99*ones(size(system.k0'));
-            times_MAGI(seed, :, error_idx) = [99 99];
-            fits_MAGI(seed, error_idx) = 99;
-            ICs_MAGI(seed, :, error_idx) = 99*ones(size(system.x0'));
         end
 
         try
