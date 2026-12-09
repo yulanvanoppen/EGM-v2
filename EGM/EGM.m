@@ -67,6 +67,7 @@ classdef EGM < handle
         tm                                                                  % internal trajectory matching object
         gp                                                                  % internal generalized profiling object
         pc                                                                  % internal parameter cascade object
+        magi                                                                % internal MAGI object (wraps the authors' sampler)
         
         beta                                                                % model parameter vector
         filtered                                                            % Kalman filtered/smoothed states
@@ -618,6 +619,9 @@ classdef EGM < handle
                     uncertain = [];
                 case "maturation_fluorescence"                          % unknown initial dark protein D1(0)
                     uncertain = 1;                                      % (D2(0) = F(0) = 0 known)
+                case "goodwin_michaelis_menten"                         % hidden binding fractions relax within
+                    uncertain = [];                                     % 0.01-0.2 tau: start them at quasi-steady
+                                                                        % state instead of scanning (5^4 candidates)
             end
             if ~isempty(obj.icscan), uncertain = obj.icscan; end            % user-specified states override the defaults
                                                                             % all combinations of initial conditions to consider
@@ -835,6 +839,67 @@ classdef EGM < handle
             out = obj.output;
 
             warning(ws);
+        end
+
+
+        function out = estimate_MAGI(obj, beta_init, x_init, settings)  % Estimate using MAGI (Yang, Wong & Kou, 2021)
+            % Hook for the MAGI wrapper (EGM/MAGI.m, which needs github.com/wongswk/magi on the path; see
+            % MAGI_notes.md). settings: optional struct overriding the defaults below (fields as in MAGI.m),
+            % e.g. 'model' with hand-written callbacks (magi_model_GLV.m). The defaults keep MAGI's sampler
+            % and posterior mean but cut its cost (tested on GLV, accuracy_GLV_methods.m setting):
+            %   level 0     no extra discretization points (as in the authors' Hes1 and HIV examples)
+            %   niter 4000  with burn-in .5 and MAGI's own step-size adaptation: posterior means as
+            %               accurate as with the authors' 20000 iterations at about a third of the time.
+            %               Far fewer iterations leave too little burn-in for the step size to adapt,
+            %               every proposal is rejected and the "posterior" collapses onto MAGI's
+            %               initialization (adaptation only runs during burn-in, x0.995 per iteration)
+            %   band 40     the authors' 20 can make libcmagi throw an uncaught C++ exception
+            %               ("positive definiteness violated, consider increase band size") that ends MATLAB
+            % skip_missing (MAGI's skipMissingComponentOptimization) is not recommended: the hidden
+            % components then start far from the posterior and the sampler never leaves its start.
+            if nargin < 3 || isempty(x_init), x_init = obj.init; end        % default to the supplied IC guess
+            if nargin < 4, settings = struct(); end
+            x_init = reshape(x_init, 1, []);
+            x_init(obj.data.observed) = obj.data.traces(1, :, 1);
+
+            defaults = struct('level', 0, 'niter', 4000, 'nsteps', 200, 'burnin', .5, 'band', 40, ...
+                              'kernel', 'generalMatern', 'summary', 'mean', 'init_mode', 'magi', ...
+                              'verbose', false, 'skip_missing', false, ...
+                              'positive', obj.positive, 'lb', obj.lb, 'ub', obj.ub);
+            fields = fieldnames(defaults);
+            for f = 1:numel(fields)
+                if ~isfield(settings, fields{f}), settings.(fields{f}) = defaults.(fields{f}); end
+            end
+
+            obj.magi = MAGI(obj.data, obj.system, settings, beta_init, x_init);
+
+            tic
+            out = obj.magi.optimize();                                      % posterior over trajectories and parameters
+            toc_est = toc;
+
+            obj.beta = out.beta_magi;                                       % initial conditions from the posterior mean
+            obj.output = out;
+            int_data = obj.data;
+            int_data.init = obj.output.init;
+
+            try                                                             % integrate for comparability with the other
+                fitted = obj.system.integrate(obj.beta, int_data);          % estimators; MAGI itself needs no ODE solve
+                fitted_fine = obj.system.integrate(obj.beta, int_data, obj.data.t_fine);
+            catch ME
+                disp(ME)                                                    % fall back on the sampled trajectories
+                fitted = interp1(out.tvec_magi', out.smoothed_magi, obj.data.t');
+                fitted_fine = interp1(out.tvec_magi', out.smoothed_magi, obj.data.t_fine');
+            end
+            if obj.positive
+                fitted = max(1e-12, fitted);                                % force positive predicted states
+                fitted_fine = max(1e-12, fitted_fine);
+            end
+
+            obj.output.fitted = fitted;                                     % save results in output
+            obj.output.fitted_fine = fitted_fine;
+            obj.output.time = [0 toc_est];
+            obj.output.beta = obj.beta;
+            out = obj.output;
         end
     end
 end

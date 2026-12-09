@@ -1,0 +1,176 @@
+********** MODEL NAME
+goodwin_michaelis_menten
+
+
+********** MODEL NOTES
+Goodwin oscillator with Michaelis-Menten degradation (Gonze et al. 2005, Biophys J 89:120-129),
+non-dimensionalized with all Michaelis constants K1 = K2 = K4 = K6 = 1 nM: x = X/K2, y = Y/K4,
+z = Z/K6, and time tau = (v2/K2) t = 0.35 t (t in hours, period 24 h = 8.37 tau). Michaelis-Menten
+degradation is written as fast enzyme-substrate binding (complex fractions thx, thy, thz, rate
+100) and transcriptional repression as fast promoter binding (phi), so that every parameter enters
+linearly. At quasi-steady state thx = x/(1+x), thy = y/(1+y), thz = z/(1+z), and (psi = 5.882)
+phi = z^4/(1+z^4), which recovers the original model with
+a1 = v1/v2, a3 = k3 K2/v2, a5 = k5 K4/v2, nu4 = v4/v2, nu6 = v6/v2, psi = 5.882 (K6/K1)^4.
+Measurements are y1 = K2 x, y2 = K4 y, y3 = K6 z; with K2 = K4 = K6 = 1 known, x, y, z are observed.
+Initial conditions: a point on the limit cycle (maximum of x). On the cycle z stays well above K1,
+so repression is nearly saturated and a1 and psi enter almost only as a1/psi: fix psi (K1 known).
+
+
+********** MODEL STATES
+d/dt(x) = a1*(1-phi) - 2*(1-thx)*x + thx
+d/dt(y) = a3*x - 2*nu4*(1-thy)*y + nu4*thy
+d/dt(z) = a5*y - 2*nu6*(1-thz)*z + nu6*thz - 0.02*(psi*(1-phi)*z^4 - 5.882*phi)
+d/dt(thx) = 100*((1-thx)*x - thx)
+d/dt(thy) = 100*((1-thy)*y - thy)
+d/dt(thz) = 100*((1-thz)*z - thz)
+d/dt(phi) = psi*(1-phi)*z^4 - 5.882*phi
+
+d/dt(Ph11) = Ph11*(2*thx - 2) - Ph71*a1 + Ph41*(2*x + 1)
+d/dt(Ph21) = Ph11*a3 + Ph51*(nu4 + 2*nu4*y) + 2*Ph21*nu4*(thy - 1)
+d/dt(Ph31) = Ph21*a5 + Ph31*(2*nu6*(thz - 1) + 0.08*psi*z^3*(phi - 1)) + Ph71*(0.02*psi*z^4 + 0.11764) + Ph61*(nu6 + 2*nu6*z)
+d/dt(Ph41) = - Ph11*(100*thx - 100) - Ph41*(100*x + 100)
+d/dt(Ph51) = - Ph21*(100*thy - 100) - Ph51*(100*y + 100)
+d/dt(Ph61) = - Ph31*(100*thz - 100) - Ph61*(100*z + 100)
+d/dt(Ph71) = - Ph71*(psi*z^4 + 5.882) - 4*Ph31*psi*z^3*(phi - 1)
+
+d/dt(Ph12) = Ph12*(2*thx - 2) - Ph72*a1 + Ph42*(2*x + 1)
+d/dt(Ph22) = Ph12*a3 + Ph52*(nu4 + 2*nu4*y) + 2*Ph22*nu4*(thy - 1)
+d/dt(Ph32) = Ph22*a5 + Ph32*(2*nu6*(thz - 1) + 0.08*psi*z^3*(phi - 1)) + Ph72*(0.02*psi*z^4 + 0.11764) + Ph62*(nu6 + 2*nu6*z)
+d/dt(Ph42) = - Ph12*(100*thx - 100) - Ph42*(100*x + 100)
+d/dt(Ph52) = - Ph22*(100*thy - 100) - Ph52*(100*y + 100)
+d/dt(Ph62) = - Ph32*(100*thz - 100) - Ph62*(100*z + 100)
+d/dt(Ph72) = - Ph72*(psi*z^4 + 5.882) - 4*Ph32*psi*z^3*(phi - 1)
+
+d/dt(Ph13) = Ph13*(2*thx - 2) - Ph73*a1 + Ph43*(2*x + 1)
+d/dt(Ph23) = Ph13*a3 + Ph53*(nu4 + 2*nu4*y) + 2*Ph23*nu4*(thy - 1)
+d/dt(Ph33) = Ph23*a5 + Ph33*(2*nu6*(thz - 1) + 0.08*psi*z^3*(phi - 1)) + Ph73*(0.02*psi*z^4 + 0.11764) + Ph63*(nu6 + 2*nu6*z)
+d/dt(Ph43) = - Ph13*(100*thx - 100) - Ph43*(100*x + 100)
+d/dt(Ph53) = - Ph23*(100*thy - 100) - Ph53*(100*y + 100)
+d/dt(Ph63) = - Ph33*(100*thz - 100) - Ph63*(100*z + 100)
+d/dt(Ph73) = - Ph73*(psi*z^4 + 5.882) - 4*Ph33*psi*z^3*(phi - 1)
+
+d/dt(Ph14) = Ph14*(2*thx - 2) - Ph74*a1 + Ph44*(2*x + 1)
+d/dt(Ph24) = Ph14*a3 + Ph54*(nu4 + 2*nu4*y) + 2*Ph24*nu4*(thy - 1)
+d/dt(Ph34) = Ph24*a5 + Ph34*(2*nu6*(thz - 1) + 0.08*psi*z^3*(phi - 1)) + Ph74*(0.02*psi*z^4 + 0.11764) + Ph64*(nu6 + 2*nu6*z)
+d/dt(Ph44) = - Ph14*(100*thx - 100) - Ph44*(100*x + 100)
+d/dt(Ph54) = - Ph24*(100*thy - 100) - Ph54*(100*y + 100)
+d/dt(Ph64) = - Ph34*(100*thz - 100) - Ph64*(100*z + 100)
+d/dt(Ph74) = - Ph74*(psi*z^4 + 5.882) - 4*Ph34*psi*z^3*(phi - 1)
+
+d/dt(Ph15) = Ph15*(2*thx - 2) - Ph75*a1 + Ph45*(2*x + 1)
+d/dt(Ph25) = Ph15*a3 + Ph55*(nu4 + 2*nu4*y) + 2*Ph25*nu4*(thy - 1)
+d/dt(Ph35) = Ph25*a5 + Ph35*(2*nu6*(thz - 1) + 0.08*psi*z^3*(phi - 1)) + Ph75*(0.02*psi*z^4 + 0.11764) + Ph65*(nu6 + 2*nu6*z)
+d/dt(Ph45) = - Ph15*(100*thx - 100) - Ph45*(100*x + 100)
+d/dt(Ph55) = - Ph25*(100*thy - 100) - Ph55*(100*y + 100)
+d/dt(Ph65) = - Ph35*(100*thz - 100) - Ph65*(100*z + 100)
+d/dt(Ph75) = - Ph75*(psi*z^4 + 5.882) - 4*Ph35*psi*z^3*(phi - 1)
+
+d/dt(Ph16) = Ph16*(2*thx - 2) - Ph76*a1 + Ph46*(2*x + 1)
+d/dt(Ph26) = Ph16*a3 + Ph56*(nu4 + 2*nu4*y) + 2*Ph26*nu4*(thy - 1)
+d/dt(Ph36) = Ph26*a5 + Ph36*(2*nu6*(thz - 1) + 0.08*psi*z^3*(phi - 1)) + Ph76*(0.02*psi*z^4 + 0.11764) + Ph66*(nu6 + 2*nu6*z)
+d/dt(Ph46) = - Ph16*(100*thx - 100) - Ph46*(100*x + 100)
+d/dt(Ph56) = - Ph26*(100*thy - 100) - Ph56*(100*y + 100)
+d/dt(Ph66) = - Ph36*(100*thz - 100) - Ph66*(100*z + 100)
+d/dt(Ph76) = - Ph76*(psi*z^4 + 5.882) - 4*Ph36*psi*z^3*(phi - 1)
+
+d/dt(Ph17) = Ph17*(2*thx - 2) - Ph77*a1 + Ph47*(2*x + 1)
+d/dt(Ph27) = Ph17*a3 + Ph57*(nu4 + 2*nu4*y) + 2*Ph27*nu4*(thy - 1)
+d/dt(Ph37) = Ph27*a5 + Ph37*(2*nu6*(thz - 1) + 0.08*psi*z^3*(phi - 1)) + Ph77*(0.02*psi*z^4 + 0.11764) + Ph67*(nu6 + 2*nu6*z)
+d/dt(Ph47) = - Ph17*(100*thx - 100) - Ph47*(100*x + 100)
+d/dt(Ph57) = - Ph27*(100*thy - 100) - Ph57*(100*y + 100)
+d/dt(Ph67) = - Ph37*(100*thz - 100) - Ph67*(100*z + 100)
+d/dt(Ph77) = - Ph77*(psi*z^4 + 5.882) - 4*Ph37*psi*z^3*(phi - 1)
+
+x(0) = 0.1898
+y(0) = 0.4089
+z(0) = 1.846
+thx(0) = 0.1595
+thy(0) = 0.2899
+thz(0) = 0.6486
+phi(0) = 0.9204
+
+Ph11(0) = 1
+Ph21(0) = 0
+Ph31(0) = 0
+Ph41(0) = 0
+Ph51(0) = 0
+Ph61(0) = 0
+Ph71(0) = 0
+
+Ph12(0) = 0
+Ph22(0) = 1
+Ph32(0) = 0
+Ph42(0) = 0
+Ph52(0) = 0
+Ph62(0) = 0
+Ph72(0) = 0
+
+Ph13(0) = 0
+Ph23(0) = 0
+Ph33(0) = 1
+Ph43(0) = 0
+Ph53(0) = 0
+Ph63(0) = 0
+Ph73(0) = 0
+
+Ph14(0) = 0
+Ph24(0) = 0
+Ph34(0) = 0
+Ph44(0) = 1
+Ph54(0) = 0
+Ph64(0) = 0
+Ph74(0) = 0
+
+Ph15(0) = 0
+Ph25(0) = 0
+Ph35(0) = 0
+Ph45(0) = 0
+Ph55(0) = 1
+Ph65(0) = 0
+Ph75(0) = 0
+
+Ph16(0) = 0
+Ph26(0) = 0
+Ph36(0) = 0
+Ph46(0) = 0
+Ph56(0) = 0
+Ph66(0) = 1
+Ph76(0) = 0
+
+Ph17(0) = 0
+Ph27(0) = 0
+Ph37(0) = 0
+Ph47(0) = 0
+Ph57(0) = 0
+Ph67(0) = 0
+Ph77(0) = 1
+
+********** MODEL PARAMETERS
+a1 = 2
+a3 = 2
+a5 = 2
+nu4 = 1
+nu6 = 1
+psi = 5.882
+
+
+********** MODEL VARIABLES
+
+
+
+********** MODEL REACTIONS
+
+
+
+********** MODEL FUNCTIONS
+
+
+
+********** MODEL EVENTS
+
+
+
+********** MODEL MATLAB FUNCTIONS
+
+
+

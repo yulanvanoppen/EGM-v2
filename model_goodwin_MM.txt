@@ -1,0 +1,55 @@
+********** MODEL NAME
+goodwin_michaelis_menten
+
+********** MODEL NOTES
+Goodwin oscillator with Michaelis-Menten degradation (Gonze et al. 2005, Biophys J 89:120-129),
+non-dimensionalized with all Michaelis constants K1 = K2 = K4 = K6 = 1 nM: x = X/K2, y = Y/K4,
+z = Z/K6, and time tau = (v2/K2) t = 0.35 t (t in hours, period 24 h = 8.37 tau). Michaelis-Menten
+degradation is written as fast enzyme-substrate binding (complex fractions thx, thy, thz, rate
+100) and transcriptional repression as fast promoter binding (phi), so that every parameter enters
+linearly. At quasi-steady state thx = x/(1+x), thy = y/(1+y), thz = z/(1+z), and (psi = 5.882)
+phi = z^4/(1+z^4), which recovers the original model with
+a1 = v1/v2, a3 = k3 K2/v2, a5 = k5 K4/v2, nu4 = v4/v2, nu6 = v6/v2, psi = 5.882 (K6/K1)^4.
+Measurements are y1 = K2 x, y2 = K4 y, y3 = K6 z; with K2 = K4 = K6 = 1 known, x, y, z are observed.
+Initial conditions: a point on the limit cycle (maximum of x). On the cycle z stays well above K1,
+so repression is nearly saturated and a1 and psi enter almost only as a1/psi: fix psi (K1 known).
+
+********** MODEL STATES
+d/dt(x) = a1*(1-phi) - 2*(1-thx)*x + thx
+d/dt(y) = a3*x - 2*nu4*(1-thy)*y + nu4*thy
+d/dt(z) = a5*y - 2*nu6*(1-thz)*z + nu6*thz - 0.02*(psi*(1-phi)*z^4 - 5.882*phi)
+d/dt(thx) = 100*((1-thx)*x - thx)
+d/dt(thy) = 100*((1-thy)*y - thy)
+d/dt(thz) = 100*((1-thz)*z - thz)
+d/dt(phi) = psi*(1-phi)*z^4 - 5.882*phi
+
+x(0) = 0.1898
+y(0) = 0.4089
+z(0) = 1.846
+thx(0) = 0.1595
+thy(0) = 0.2899
+thz(0) = 0.6486
+phi(0) = 0.9204
+
+********** MODEL PARAMETERS
+a1 = 2
+a3 = 2
+a5 = 2
+nu4 = 1
+nu6 = 1
+psi = 5.882
+
+********** MODEL VARIABLES
+
+
+********** MODEL REACTIONS
+
+
+********** MODEL FUNCTIONS
+
+
+********** MODEL EVENTS
+
+
+********** MODEL MATLAB FUNCTIONS
+

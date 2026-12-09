@@ -1,11 +1,14 @@
 %% Setup ---------------------------------------------------------------------
-% Computing time and accuracy of EGM, trajectory matching (TM) and generalized
-% profiling (PC: Ramsay et al. 2007; GP: Simpson et al. tutorial) on the
-% generalized Lotka-Volterra system, for one sampling/noise setting of
-% accuracy_GLV.m, 10 seeds, and randomized initial conditions and initial
-% parameter estimates as in test_ERK_MAPK.m (log-normal, sd 0.25).
+% Computing time and accuracy of EGM, trajectory matching (TM), generalized
+% profiling (PC: Ramsay et al. 2007; GP: Simpson et al. tutorial) and MAGI
+% (Yang, Wong & Kou 2021) on the generalized Lotka-Volterra system, for one
+% sampling/noise setting of accuracy_GLV.m, and randomized initial conditions
+% and initial parameter estimates as in test_ERK_MAPK.m (log-normal, sd 0.25).
 %
 % Results are saved after every seed; rerunning resumes where it stopped.
+%
+% MAGI needs the authors' compiled library (github.com/wongswk/magi, MATLABmagi
+% folder plus the runtime DLLs listed in MAGI_notes.md) at magi_path below.
 clearvars
 
 system = System('model_GLV.txt', 'auxiliary_GLV.txt', FixedParameters = ["r"]);
@@ -15,8 +18,12 @@ noise = .02;                                                                % no
 error_sd = .25;                                                             % initialization variability
 nseeds = 100;
 
-methods = ["EGM" "TM" "PC" "GP"];                                           % PC: generalized profiling (Ramsay et al. 2007)
+methods = ["EGM" "TM" "PC" "GP" "MAGI"];                                    % PC: generalized profiling (Ramsay et al. 2007)
                                                                             % GP: generalized profiling (Simpson et al. tutorial)
+
+magi_path = 'C:/Users/yulan/magi-clean/MATLABmagi';                         % clean install, see MAGI_notes.md
+magi_settings = struct('level', 0, 'niter', 4000, 'burnin', .5, 'band', 40, ... % cost-reduced MAGI, see estimate_MAGI
+                       'model', magi_model_GLV());                          % hand-written vectorized callbacks
 outfile = sprintf('simulation/accuracy_GLV_methods_dt%g_noise%g_100_1E4.mat', dt, noise);
 
 
@@ -43,6 +50,11 @@ end
 
 
 %% Simulate and estimate -----------------------------------------------------
+if ismember("MAGI", methods)
+    addpath(magi_path, fullfile(magi_path, 'windows'))
+    MAGI.dependencies();                                                    % fail early if the library is missing
+end
+
 generator = Generator(system, N=1, t=0:dt:10, error_std=noise, D_mult=eps, observed=system.K);
 
 todo = false(nseeds, 1);
@@ -61,12 +73,18 @@ for seed = find(todo)'
     estimator = EGM(system, data, InitialConditions=x0_init, TimePoints=0:dt:10, Sigma=.1);
 
     for m = methods(arrayfun(@(m) ~done.(m)(seed), methods))
+        if m == "MAGI"                                                      % a C++ exception inside MAGI terminates
+            done.(m)(seed) = true;                                          % MATLAB (try/catch cannot intercept it),
+            save(outfile, 'results', 'x0_inits', 'beta_inits', 'done', ... % so record the attempt first: after a
+                 'system', 'dt', 'noise', 'error_sd', 'nseeds')             % crash, a rerun counts it as a failure
+        end
         try
             switch m
-                case "EGM", out = estimator.estimate(beta_init);
-                case "TM",  out = estimator.estimate_TM(beta_init, x0_init);
-                case "PC",  out = estimator.estimate_PC(beta_init, x0_init);
-                case "GP",  out = estimator.estimate_GP(beta_init, x0_init);
+                case "EGM",  out = estimator.estimate(beta_init);
+                case "TM",   out = estimator.estimate_TM(beta_init, x0_init);
+                case "PC",   out = estimator.estimate_PC(beta_init, x0_init);
+                case "GP",   out = estimator.estimate_GP(beta_init, x0_init);
+                case "MAGI", out = estimator.estimate_MAGI(beta_init, x0_init, magi_settings);
             end
             results.(m).beta(seed, :) = out.beta;
             results.(m).init(seed, :) = out.init;
