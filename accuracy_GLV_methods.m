@@ -17,7 +17,7 @@ nseeds = 100;
 
 methods = ["EGM" "TM" "PC" "GP"];                                           % PC: generalized profiling (Ramsay et al. 2007)
                                                                             % GP: generalized profiling (Simpson et al. tutorial)
-outfile = sprintf('simulation/accuracy_GLV_methods_dt%g_noise%g_100.mat', dt, noise);
+outfile = sprintf('simulation/accuracy_GLV_methods_dt%g_noise%g_100_1E4.mat', dt, noise);
 
 
 %% Allocate (or resume) ------------------------------------------------------

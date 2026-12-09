@@ -41,7 +41,7 @@ for seed = 1:length(seeds)
 
     dt_gm = .5 + .5*(dt_idx==3);                                            % setup estimator (subsample at dt=.25)
     % estimator = EGM(system, data, Knots=2:2:8, InitialConditions=(1+error)*system.x0', TimePoints=0:dt_gm:10);
-    estimator = EGM(system, data, InitialConditions=error.*system.x0', TimePoints=0:dt_gm:10, Sigma=.1);
+    estimator = EGM(system, data, InitialConditions=error.*system.x0', TimePoints=0:dt_gm:10, Sigma=.1, Acceleration=true);
 
     
 
@@ -84,5 +84,5 @@ for seed = 1:length(seeds)
 end
 end
 end
-    save("simulation/accuracy_GLV.mat")                                     % save results
+    save("simulation/accuracy_GLV_new.mat")                                     % save results
 end

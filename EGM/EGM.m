@@ -18,6 +18,8 @@ classdef EGM < handle
         niterGM                                                             % #iterations for the first stage
         tolGM                                                               % convergence tolerance for the first stage
         nsamplesMC                                                          % #Monte Carlo samples for the E-step (0: plug-in EKS mean)
+        accelerate                                                          % logical for SQUAREM-accelerated EM iterations
+        updateic                                                            % logical for EM updates of the hidden IC prior mean
 
         M_gp                                                                % #points of the GP ODE enforcement grid
         niterGP                                                             % #iterations for generalized profiling
@@ -95,6 +97,8 @@ classdef EGM < handle
             default_MaxIterationsGM = 20;
             default_ConvergenceTolGM = 1e-4;
             default_SamplesMC = 0;                                          % 0: plug-in E-step (10), >0: Monte Carlo (S40)
+            default_Acceleration = false;                                   % true: SQUAREM extrapolation of the EM map
+            default_UpdateIC = false;                                       % true: hidden IC prior mean <- EKS mean at t(1)
 
             default_GridSizeGP = 201;                                       % generalized profiling defaults
             default_MaxIterationsGP = 20;
@@ -156,6 +160,8 @@ classdef EGM < handle
             addParameter(parser, 'MaxIterationsGM', default_MaxIterationsGM, @isscalar);
             addParameter(parser, 'ConvergenceTolGM', default_ConvergenceTolGM, @isscalar);
             addParameter(parser, 'SamplesMC', default_SamplesMC, @(x) isscalar(x) && x >= 0);
+            addParameter(parser, 'Acceleration', default_Acceleration, @islogical);
+            addParameter(parser, 'UpdateIC', default_UpdateIC, @islogical);
 
             addParameter(parser, 'GridSizeGP', default_GridSizeGP, @(x) isscalar(x) && x >= 11);
             addParameter(parser, 'MaxIterationsGP', default_MaxIterationsGP, @isscalar);
@@ -217,7 +223,8 @@ classdef EGM < handle
                                          'rescale_prior', obj.rescaleprior);
             obj.settings_inference = struct('lb', obj.lb, 'ub', obj.ub, 'positive', obj.positive, 't_gm', obj.t_gm, ...
                                             'weights', weights, 'niter', obj.niterGM, 'tol', obj.tolGM, 'prior', obj.prior, ...
-                                            'nsamples', obj.nsamplesMC);
+                                            'nsamples', obj.nsamplesMC, 'accelerate', obj.accelerate, ...
+                                            'update_ic', obj.updateic);
 
             knots_gp = cell(1, obj.system.K);                               % generalized profiling splines every state, so
             hidden_knots = unique([obj.knots{:}]);                          % hidden states need knots as well. Their
@@ -305,6 +312,8 @@ classdef EGM < handle
             obj.niterGM = max(1, round(parser.Results.MaxIterationsGM));
             obj.tolGM = max(1e-12, parser.Results.ConvergenceTolGM);
             obj.nsamplesMC = round(parser.Results.SamplesMC);
+            obj.accelerate = parser.Results.Acceleration;
+            obj.updateic = parser.Results.UpdateIC;
 
             obj.M_gp = max(11, round(parser.Results.GridSizeGP));
             obj.niterGP = max(1, round(parser.Results.MaxIterationsGP));
@@ -377,19 +386,25 @@ classdef EGM < handle
             
             obj.beta = zeros(obj.settings_inference.niter+1, obj.system.P); % allocate model parameter estimate iterations
             M = obj.settings_inference.nsamples;                            % Monte Carlo E-step: standard normal draws for
-            if M > 0                                                        % the hidden trajectories, fixed over the EM
-                nH = obj.system.K - obj.data.L;                             % iterations (common random numbers); drawn
-                Z_MC = randn(length(obj.t_gm) * nH, M);                     % from the global stream, so rng() reproduces them
+            Z_MC = [];                                                      % the hidden trajectories, fixed over the EM
+            if M > 0                                                        % iterations (common random numbers); drawn
+                nH = obj.system.K - obj.data.L;                             % from the global stream, so rng() reproduces them
+                Z_MC = randn(length(obj.t_gm) * nH, M);
             end
-            
+
             tic
             rescans = 0;                                                    % number of IC rescans performed
-            for iter = 1:obj.settings_inference.niter                       % iterate model parameter estimates
+            if obj.settings_inference.accelerate                            % SQUAREM-accelerated alternative to the loop below
+                niter_used = obj.iterate_accelerated(beta_init, Z_MC, silent);
+            end
+            for iter = 1:obj.settings_inference.niter * ~obj.settings_inference.accelerate
+                niter_used = iter;                                          % iterate model parameter estimates
                 if ~silent, fprintf('%d ', iter), end                       % optionally display iteration number
                                                                             % optimize initial condition prior mean
                 if iter == 1, obj.beta(1, :) = obj.init_ICmean(beta_init); end
 
                 obj.filtered = obj.filter.EKS(obj.beta(iter, :));           % filter and gradient matching
+                if obj.settings_inference.update_ic, obj.update_ICmean_EKS(); end
 
                                                                             % extend EKS covariance matrices with original time points
                                                                             % (to correctly approximate covariances with B-spline smoothing)
@@ -451,9 +466,135 @@ classdef EGM < handle
             obj.output.time = [toc_sm toc_est];
             obj.output.beta = obj.beta(end, :);
             obj.output.filtered = obj.filtered;
+            obj.output.iterations = niter_used;                             % number of EM steps (EKS + GM) after the IC scan
             out = obj.output;
-            
+
             warning(ws);                                                    % reset nearly singular matrix warnings
+        end
+
+
+        function beta_new = em_step(obj, beta, Z_MC)                    % One EM step: EKS at beta, then gradient matching
+            obj.filtered = obj.filter.EKS(beta);
+            if obj.settings_inference.update_ic, obj.update_ICmean_EKS(); end
+            obj.filtered.covar = obj.augment_covariances(obj.filtered.covar, obj.output.variances_sm);
+            if isempty(Z_MC)
+                beta_new = obj.gm.estimate(beta, obj.filtered);
+            else
+                beta_new = obj.gm.estimate_MC(beta, obj.filtered, Z_MC);
+            end
+        end
+
+
+        function nsteps = iterate_accelerated(obj, beta_init, Z_MC, silent)
+            % SQUAREM-accelerated EM (Varadhan & Roland 2008, Scand. J. Stat. 35:335-353; scheme S3 with the
+            % 'global' step length strategy). With F the EM map (em_step), one cycle from beta0 evaluates
+            % beta1 = F(beta0) and beta2 = F(beta1), extrapolates in log parameters (l = log beta)
+            %     l_ext = l0 - 2*alpha*r + alpha^2*v,  r = l1 - l0,  v = l2 - 2*l1 + l0,
+            % with alpha = -|r|/|v| clipped to [-step_max, -1] (alpha = -1 gives beta_ext = beta2), shortens
+            % the extrapolation so that no parameter changes by more than a factor max_factor (trust region),
+            % projects beta_ext onto the parameter bounds and applies one stabilizing step F(beta_ext).
+            % step_max grows fourfold whenever alpha hits it unshortened. Without the trust region, EM paths
+            % that drift at a near-constant rate let alpha grow until an extrapolation overshoots the fixed
+            % point into another basin of attraction (e.g. at a bound). Every evaluation of F counts towards
+            % MaxIterationsGM, and the
+            % convergence test is the one of plain EM: stop once a single step F changes beta by less than
+            % ConvergenceTolGM (relative). If the extrapolated point cannot be filtered, the cycle falls back
+            % on beta2, i.e. on plain EM. With UpdateIC, the hidden IC prior mean m is part of the EM state:
+            % [log beta, log m] is extrapolated jointly (otherwise the slowly converging m holds back
+            % convergence), and the trust region applies to both.
+            niter = obj.settings_inference.niter;
+            tol = obj.settings_inference.tol;
+            lb = obj.settings_inference.lb;
+            ub = obj.settings_inference.ub;
+
+            beta0 = obj.init_ICmean(beta_init);                             % IC scan as in plain EM
+            history = beta0;
+            nsteps = 0;
+            step_max = 1;
+            max_factor = 2;
+            rescans = 0;
+            hidden = ~ismember(1:obj.system.K, obj.data.observed);          % hidden IC prior mean (with UpdateIC)
+            P = numel(beta0);
+            while nsteps < niter
+                m0 = obj.filter.x_init(hidden);
+                beta1 = obj.em_step(beta0, Z_MC); nsteps = nsteps + 1;
+                m1 = obj.filter.x_init(hidden);
+                history(end+1, :) = beta1; %#ok<AGROW>
+                converged = eucl_rel(beta0, beta1) < tol;
+                if converged && rescans < obj.icrescan && nsteps < niter    % optional IC rescan (see estimate)
+                    rescans = rescans + 1;
+                    x_prev = obj.filter.x_init;
+                    filtered_prev = obj.filtered;
+                    beta_rescan = obj.init_ICmean(beta1);
+                    if ~isequal(x_prev, obj.filter.x_init)
+                        if ~silent, fprintf('[IC rescan %d] ', rescans), end
+                        beta0 = beta_rescan; history(end+1, :) = beta0; %#ok<AGROW>
+                        continue
+                    end
+                    obj.filtered = filtered_prev;
+                end
+                if converged || nsteps >= niter, break, end
+
+                beta2 = obj.em_step(beta1, Z_MC); nsteps = nsteps + 1;
+                m2 = obj.filter.x_init(hidden);
+                history(end+1, :) = beta2; %#ok<AGROW>
+                if eucl_rel(beta1, beta2) < tol || nsteps >= niter, break, end
+
+                joint = obj.settings_inference.update_ic && all([m0 m1 m2] > 0);
+                if joint                                                    % extrapolate log parameters
+                    l0 = log([beta0 m0]); l1 = log([beta1 m1]); l2 = log([beta2 m2]);
+                else
+                    l0 = log(beta0); l1 = log(beta1); l2 = log(beta2);
+                end
+                r = l1 - l0;
+                v = l2 - 2*l1 + l0;
+                alpha = -1;
+                if norm(v) > 0, alpha = max(-step_max, min(-1, -norm(r) / norm(v))); end
+                delta = -2*alpha*r + alpha^2*v;                             % trust region: no parameter changes by more
+                shrink = min(1, log(max_factor) / max(abs(delta)));         % than max_factor per cycle (prevents
+                if alpha == -step_max && shrink == 1, step_max = 4 * step_max; end  % overshooting into other basins
+                ext = exp(l0 + shrink*delta);                               % of attraction, such as the bounds)
+                beta_ext = min(ub, max(lb, ext(1:P)));
+                if any([beta0 beta1 beta2] <= 0) || ~all(isfinite(beta_ext))
+                    beta_ext = beta2;                                       % (log scale undefined: plain EM step)
+                end
+
+                filtered_prev = obj.filtered;
+                x_init_prev = obj.filter.x_init;
+                if joint && all(isfinite(ext))                              % extrapolated hidden IC prior mean
+                    x_ext = x_init_prev;
+                    x_ext(hidden) = ext(P+1:end);
+                    obj.filter.update_ICmean(x_ext);
+                end
+                try                                                         % stabilizing EM step at the extrapolation
+                    beta0 = obj.em_step(beta_ext, Z_MC); nsteps = nsteps + 1;
+                    if ~all(isfinite(beta0)), error('EGM:nonfinite', 'Non-finite estimate.'), end
+                catch
+                    beta0 = beta2;                                          % fall back on plain EM
+                    obj.filtered = filtered_prev;
+                    obj.filter.update_ICmean(x_init_prev);
+                    step_max = 1;
+                end
+                history(end+1, :) = beta0; %#ok<AGROW>
+                if ~silent, fprintf('%d (alpha %.2f) ', nsteps, alpha), end
+            end
+            if ~silent, fprintf('(%.3e)\n', eucl_rel(history(end-1, :), history(end, :))), end
+            obj.beta = history;
+        end
+
+
+        function update_ICmean_EKS(obj)                                 % EM update of the hidden IC prior mean
+            % With x(t1) ~ N(mu0, P0) and mu0 treated as a parameter, the M-step for mu0 is the smoothed
+            % mean E[x(t1) | y] (Shumway & Stoffer 1982), i.e. the EKS estimate at the first time point.
+            % Only hidden states are updated: observed ICs come from the B-spline smoother. Without this
+            % update the IC scan's grid value stays the prior mean throughout, which biases the hidden
+            % trajectories (and beta) when the grid misses the true ICs, and can cause period-2 cycles of
+            % the EM iterates when the scan selects ICs far from the truth.
+            x = obj.filter.x_init;
+            hidden = ~ismember(1:obj.system.K, obj.data.observed);
+            x(hidden) = obj.filtered.xbar(hidden, 1)';
+            if obj.positive, x(hidden) = max(x(hidden), 1e-12); end
+            obj.filter.update_ICmean(x);
         end
 
 
@@ -475,6 +616,8 @@ classdef EGM < handle
                     uncertain = [4 5];
                 case "ERK_MAPK_conserved"                               % all initial conditions known (zero)
                     uncertain = [];
+                case "maturation_fluorescence"                          % unknown initial dark protein D1(0)
+                    uncertain = 1;                                      % (D2(0) = F(0) = 0 known)
             end
             if ~isempty(obj.icscan), uncertain = obj.icscan; end            % user-specified states override the defaults
                                                                             % all combinations of initial conditions to consider

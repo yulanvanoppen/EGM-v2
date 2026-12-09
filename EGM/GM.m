@@ -93,7 +93,7 @@ classdef GM < handle                                                    % Gradie
 
             V = obj.covariances(beta, filtered);
 
-            [beta, SS] = Optimization.QPGLS(design, response, nearestSPD(V), ...
+            [beta, SS] = Optimization.QPGLS(design, response, V, ...        % (V is SPD already, see residual_covariance)
                                             obj.settings.lb, obj.settings.ub, obj.settings.prior);
 
             precision = eye(obj.system.P);
@@ -134,7 +134,7 @@ classdef GM < handle                                                    % Gradie
                     X_H = max(X_H, 0);                                      % rhs undefined for negative states:
                     [G, r, X] = obj.sample_terms(X_H, t);                   % truncate this sample at zero
                 end
-                Vinv = tryinv(nearestSPD(obj.residual_covariance(beta, X)));% V(X_i^H) via the delta method (12)
+                Vinv = tryinv(obj.residual_covariance(beta, X));            % V(X_i^H) via the delta method (12)
                 Hq = Hq + G' * Vinv * G / M;
                 fq = fq + G' * Vinv * r / M;
                 rr = rr + r' * Vinv * r / M;

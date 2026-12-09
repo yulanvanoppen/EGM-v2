@@ -36,6 +36,14 @@ end
 % symmetrize A into B
 B = (A + A')/2;
 
+% fast path (local addition): if B is already positive definite, its polar
+% factor H equals B, so Ahat = B and the SVD below can be skipped
+[~, p] = chol(B);
+if p == 0
+  Ahat = B;
+  return
+end
+
 % Compute the symmetric polar factor of B. Call it H.
 % Clearly H is itself SPD.
 [U,Sigma,V] = svd(B);

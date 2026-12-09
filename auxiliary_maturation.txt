@@ -1,0 +1,75 @@
+********** MODEL NAME
+maturation_fluorescence
+
+
+********** MODEL NOTES
+Two-step maturation of a fluorescent protein: dark protein D1 is produced at rate kp times the
+mRNA level kr/(kdr+kdil)*(1-exp(-(kdr+kdil)*time)), and matures via D2 into fluorescent F with
+possibly unequal rates km1 (D1 -> D2) and km2 (D2 -> F); all species are diluted at rate kdil.
+Some dark protein D1 is present initially (unknown in practice), D2(0) = F(0) = 0, and only F is
+observed. F depends on km1 and km2 only through the symmetric transfer function
+km1*km2 / ((s+km1+kdil)*(s+km2+kdil)), so the two maturation rates are not separately identifiable.
+
+
+********** MODEL STATES
+d/dt(D1) = kp * kr/(kdr+kdil)*(1-exp(-(kdr+kdil)*time)) - (km1+kdil)*D1
+d/dt(D2) = km1*D1 - (km2+kdil)*D2
+d/dt(F) = km2*D2 - kdil*F
+
+d/dt(Ph11) = -Ph11*(kdil + km1)
+d/dt(Ph21) = Ph11*km1 - Ph21*(kdil + km2)
+d/dt(Ph31) = Ph21*km2 - Ph31*kdil
+
+d/dt(Ph12) = -Ph12*(kdil + km1)
+d/dt(Ph22) = Ph12*km1 - Ph22*(kdil + km2)
+d/dt(Ph32) = Ph22*km2 - Ph32*kdil
+
+d/dt(Ph13) = -Ph13*(kdil + km1)
+d/dt(Ph23) = Ph13*km1 - Ph23*(kdil + km2)
+d/dt(Ph33) = Ph23*km2 - Ph33*kdil
+
+D1(0) = .2
+D2(0) = 0
+F(0) = 0
+
+Ph11(0) = 1
+Ph21(0) = 0
+Ph31(0) = 0
+
+Ph12(0) = 0
+Ph22(0) = 1
+Ph32(0) = 0
+
+Ph13(0) = 0
+Ph23(0) = 0
+Ph33(0) = 1
+
+********** MODEL PARAMETERS
+kr = .1
+kdr = .07
+kdil = .005
+kp = .025
+km1 = .05
+km2 = .05
+
+
+********** MODEL VARIABLES
+
+
+
+********** MODEL REACTIONS
+
+
+
+********** MODEL FUNCTIONS
+
+
+
+********** MODEL EVENTS
+
+
+
+********** MODEL MATLAB FUNCTIONS
+
+
+

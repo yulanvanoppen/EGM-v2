@@ -233,17 +233,8 @@ classdef Filter < handle
 
             S_eval = obj.sigma.*out(:, 1:K)';                               % constant process noise function
 
-            Phi_end = Phi(:, :, end);
-            integrand = zeros(size(Phi));
-            for tidx = 1:length(tout)                                       % precompute for efficiency
-                Phiti_Sti = Phi(:, :, tidx) .* S_eval(:, tidx)';
-                % try
-                %     Phiti_Sti = (Phi_end / Phi(:, :, tidx)) .* S_eval(:, tidx)';
-                % catch 
-                %     Phiti_Sti = Phi_end * tryinv(Phi(:, :, tidx)) .* S_eval(:, tidx)';
-                % end
-                integrand(:, :, tidx) = Phiti_Sti * Phiti_Sti';
-            end
+            Phiti_Sti = Phi .* reshape(S_eval, 1, K, []);                   % Phi(t_i) * diag(S(t_i)) for all t_i at once
+            integrand = pagemtimes(Phiti_Sti, 'none', Phiti_Sti, 'transpose');
 
             Q_it = reshape(trapz(tout, integrand, 3), K, K);                % (fast) trapezoidal integration
             Q_it = obj.Pi * Q_it * obj.Pi';                                 % (identity unless conserving moieties)
